@@ -1,0 +1,73 @@
+# Credit Scorecard Sandbox
+
+An interactive credit risk scorecard you can build and then operate. Generate a synthetic
+loan portfolio, bin features into **weight of evidence** with monotonic bad-rate
+enforcement, fit a scorecard, then move the cutoff and watch approval rate, expected loss
+and profit move with it.
+
+Static site, no build step, no backend. The portfolio is generated in your browser from a
+seed, so nothing is uploaded and every run is reproducible.
+
+> Third project built with AI assistance, alongside
+> [ML Atlas](https://github.com/Yaksh-Patel/ml-guide) — which covers the theory this one
+> makes tangible (topics 45, 49 and 52).
+
+---
+
+## Why this exists
+
+Credit risk is the one domain where interpretability is a legal requirement rather than a
+preference, the probability must be honest because it gets multiplied by money, and the
+training data is biased by the decisions your previous model made. Those constraints — not
+the algorithms — are what make it its own discipline, and they are much easier to *feel*
+by moving a cutoff than to read about.
+
+## The maths, and how it is kept honest
+
+The browser is the product. `tools/reference.py` is the oracle: a dependency-free Python
+implementation of the same pipeline, stage for stage. `tools/check_parity.mjs` asserts the
+two agree to **1e-9** on a fixed seed — base rate, bin edges, WoE, IV, every bad rate, the
+fitted coefficients, Gini, KS and the profit-maximising cutoff.
+
+That only works because both sides generate the *same* portfolio, so `assets/js/rng.js`
+and `tools/prng_ref.py` implement one portable PRNG (mulberry32 + Box-Muller) rather than
+relying on numpy, whose generator cannot be reproduced in a browser.
+
+| Stage | What it does |
+|---|---|
+| Portfolio | Latent creditworthiness drives both the observable features and the outcome |
+| Binning | Quantile bins, then merge bins under 5% of the population, then merge until the **bad rate** is monotonic |
+| WoE / IV | `WoE = ln(bad% / good%)` per bin; `IV = Σ (bad% − good%)·WoE` |
+| Fit | Logistic regression on the WoE-coded features, by IRLS |
+| Scaling | Log-odds to points, `PDO = 20` so a fixed number of points always doubles the odds |
+| Operating point | Approval rate, bad rate among approved, `EL = PD × LGD × EAD`, revenue, profit |
+
+### Calibration of the defaults
+
+The synthetic portfolio is tuned so the numbers are defensible rather than flattering:
+
+- **Base rate 6.1%** — plausible for a near-prime consumer book.
+- **Every IV lands between 0.27 and 0.35.** Above 0.5 a single feature is usually a proxy
+  for the outcome rather than a predictor of it, so a demo that shipped an IV of 0.93
+  would be teaching the wrong lesson.
+- **Gini 0.60, KS 0.46** — strong but not implausible for a clean synthetic set.
+- **LGD 0.75, margin 5%**, giving a break-even PD of 6.7% just above the base rate. At a
+  45% LGD nearly every account is profitable and the cutoff stops being a real decision.
+- Fitted coefficients come out at **≈1.09 on each WoE feature**, which is what a
+  well-specified WoE fit should give and a useful sign the pipeline is correct.
+
+## Running it
+
+```bash
+python3 -m http.server 8000     # any static server; fetches need HTTP, not file://
+```
+
+## Checks
+
+```bash
+python3 tools/reference.py --json   # regenerate the golden values
+node tools/check_parity.mjs         # assert JS matches Python to 1e-9
+```
+
+Change the maths on one side without the other and the parity check fails — verified by
+drifting a single constant by 0.01 and confirming the build goes red.

@@ -1,0 +1,49 @@
+/* The browser is the product; tools/reference.py is the oracle. This asserts
+   they agree on a fixed seed, so a change to one that is not made to the other
+   fails the build rather than silently shipping two different scorecards. */
+import fs from 'node:fs';
+import * as S from '../assets/js/scorecard.js';
+import { gini, ks, economics, profitCurve } from '../assets/js/metrics.js';
+
+const golden = JSON.parse(fs.readFileSync(new URL('./golden.json', import.meta.url)));
+const TOL = 1e-9;
+let bad = 0;
+
+const close = (a, b) => Math.abs(a - b) <= TOL * Math.max(1, Math.abs(a), Math.abs(b));
+function check(name, got, want) {
+  const ok = Array.isArray(want)
+    ? want.length === got.length && want.every((w, i) => close(got[i], w))
+    : close(got, want);
+  if (!ok) { bad++; console.log(`FAIL ${name}\n     js=${JSON.stringify(got)}\n     py=${JSON.stringify(want)}`); }
+  else console.log(`  ok ${name}`);
+}
+
+const rows = S.makePortfolio(20000, 42);
+check('base_rate', rows.reduce((a, r) => a + r.default, 0) / rows.length, golden.base_rate);
+
+const binning = S.buildBins(rows);
+for (const f of S.FEATURES) {
+  check(`iv.${f}`, binning[f].iv, golden.iv[f]);
+  check(`edges.${f}`, binning[f].edges, golden.edges[f]);
+  check(`woe.${f}`, binning[f].bins.map(b => b.woe), golden.woe[f]);
+  check(`bad_rate.${f}`, binning[f].bins.map(b => b.bad_rate), golden.bad_rate[f]);
+}
+
+const { X, y } = S.design(rows, binning);
+const beta = S.fit(X, y);
+check('beta', beta, golden.beta);
+
+const scored = S.scoreRows(rows, binning, beta);
+check('gini', gini(scored), golden.gini);
+check('ks', ks(scored), golden.ks);
+
+const e = economics(scored, 600);
+check('econ_600.approval_rate', e.approval_rate, golden.econ_600.approval_rate);
+check('econ_600.bad_rate_approved', e.bad_rate_approved, golden.econ_600.bad_rate_approved);
+check('econ_600.profit', e.profit, golden.econ_600.profit);
+
+const best = profitCurve(scored).reduce((a, b) => (b.profit > a.profit ? b : a));
+check('best_cutoff', best.cutoff, golden.best_cutoff);
+
+console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${bad} mismatch(es) between JS and the Python reference`);
+process.exit(bad ? 1 : 0);
