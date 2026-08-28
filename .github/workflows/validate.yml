@@ -9,6 +9,16 @@ on:
   pull_request:
   workflow_dispatch:
 
+# deploy-pages needs these; the validate job itself only reads
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -43,3 +53,25 @@ jobs:
 
       - name: Smoke — the page boots, renders and responds
         run: cd /tmp/smoke && node smoke.mjs "$GITHUB_WORKSPACE"
+
+  # The live site only moves when every check above has passed. A branch-based
+  # Pages deploy would publish whatever was pushed, broken or not.
+  deploy:
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        with:
+          # flips Settings > Pages > Source to "GitHub Actions" if it is not
+          # already, so this does not depend on remembering a settings toggle
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+      - id: deployment
+        uses: actions/deploy-pages@v4

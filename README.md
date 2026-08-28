@@ -66,6 +66,13 @@ The synthetic portfolio is tuned so the numbers are defensible rather than flatt
 - **Open "Inside the scorecard"** for the WoE tables, information values with their
   conventional bands, the fitted coefficients, and the points table a reviewer would read.
 
+## Deploying
+
+Pages is published by the `deploy` job in `.github/workflows/validate.yml`, which runs
+**only after every check passes** — a branch-based deploy would publish whatever was
+pushed, broken or not. `configure-pages` sets Settings → Pages → Source to *GitHub Actions*
+itself, so it does not depend on remembering a toggle.
+
 ## Running it
 
 ```bash
