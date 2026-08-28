@@ -66,3 +66,48 @@ export function profitCurve(scored, opts = {}) {
   for (let c = lo; c <= hi; c += step) out.push(economics(scored, c, lgd, margin));
   return out;
 }
+
+/* ---- fast operating point ------------------------------------------------
+   Recomputing economics() per slider frame is O(n) over 20k rows. Sorting once
+   and keeping suffix sums makes any cutoff O(log n), and because LGD and margin
+   factor out of the sums they stay free too. check_parity.mjs asserts this
+   agrees with economics() above at every cutoff -- the optimisation is held to
+   the simple implementation, not trusted. */
+export function makeFastEconomics(scored) {
+  const s = [...scored].sort((a, b) => a.points - b.points);
+  const n = s.length;
+  const points = new Float64Array(n);
+  const sufCount = new Float64Array(n + 1);
+  const sufPdEad = new Float64Array(n + 1);
+  const sufEad = new Float64Array(n + 1);
+  const sufBad = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) points[i] = s[i].points;
+  for (let i = n - 1; i >= 0; i--) {
+    sufCount[i] = sufCount[i + 1] + 1;
+    sufPdEad[i] = sufPdEad[i + 1] + s[i].pd * s[i].ead;
+    sufEad[i] = sufEad[i + 1] + s[i].ead;
+    sufBad[i] = sufBad[i + 1] + s[i].default;
+  }
+  // first index with points >= cutoff
+  const lowerBound = c => {
+    let lo = 0, hi = n;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (points[m] < c) lo = m + 1; else hi = m; }
+    return lo;
+  };
+  const fn = (cutoff, lgd = 0.75, margin = 0.05) => {
+    const i = lowerBound(cutoff);
+    const approved = sufCount[i];
+    const el = lgd * sufPdEad[i];
+    const rev = margin * sufEad[i];
+    return {
+      cutoff, approved,
+      approval_rate: n ? approved / n : 0,
+      bad_rate_approved: approved ? sufBad[i] / approved : 0,
+      expected_loss: el, revenue: rev, profit: rev - el,
+    };
+  };
+  fn.min = n ? points[0] : 0;
+  fn.max = n ? points[n - 1] : 0;
+  fn.points = points;
+  return fn;
+}

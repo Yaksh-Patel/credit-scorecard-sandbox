@@ -1,0 +1,45 @@
+name: validate
+
+# Two implementations of one scorecard (JS for the browser, Python as the
+# oracle) are only useful if something forces them to agree. Each check below
+# exits non-zero on failure -- verified by deliberately breaking each one.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+
+      # reference.py is stdlib-only on purpose, so this needs no dependencies
+      - name: Reference — the Python oracle runs
+        run: python3 tools/reference.py
+
+      # If someone edits the maths in reference.py and forgets to regenerate,
+      # the committed golden values silently stop describing the code.
+      - name: Golden — committed values match a fresh run
+        run: |
+          python3 tools/reference.py --json
+          git diff --exit-code -- tools/golden.json \
+            || { echo "::error::tools/golden.json is stale — run: python3 tools/reference.py --json"; exit 1; }
+
+      - name: Parity — JS matches the Python reference to 1e-9
+        run: node tools/check_parity.mjs
+
+      - name: Install jsdom
+        run: |
+          mkdir -p /tmp/smoke && cd /tmp/smoke
+          npm init -y >/dev/null
+          npm install --silent --no-audit --no-fund jsdom
+          cp "$GITHUB_WORKSPACE/tools/smoke.mjs" .
+
+      - name: Smoke — the page boots, renders and responds
+        run: cd /tmp/smoke && node smoke.mjs "$GITHUB_WORKSPACE"

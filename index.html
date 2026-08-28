@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credit Scorecard Sandbox</title>
+<meta name="description" content="Build a credit risk scorecard from weight of evidence, then move the cutoff and watch approval rate, expected loss and profit move with it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+<script>
+  // resolve the theme before first paint so there is no flash
+  try {
+    const t = localStorage.getItem('csb-theme');
+    if (t) document.documentElement.dataset.theme = t;
+    else if (matchMedia('(prefers-color-scheme: light)').matches) document.documentElement.dataset.theme = 'light';
+  } catch (e) {}
+</script>
+</head>
+<body>
+<header>
+  <div class="hd">
+    <div>
+      <h1>Credit Scorecard Sandbox</h1>
+      <div class="sub">Build a scorecard, then decide who to lend to</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="optimum">Jump to profit-max cutoff</button>
+    <button class="btn" id="theme" aria-label="Toggle theme">◐</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ═══ the hook: the decision and what it costs ═══ -->
+  <div class="card">
+    <div class="cutoff-row">
+      <div>
+        <div class="chart-title">Approve applicants scoring at or above</div>
+        <div class="cutoff-val"><span id="cutoff-val">565</span><span class="u">points</span></div>
+      </div>
+      <div class="spacer" style="flex:1"></div>
+      <div id="verdict" class="note" style="margin:0;max-width:430px"></div>
+    </div>
+    <input type="range" id="cutoff" min="460" max="710" step="1" value="565" aria-label="Cutoff score">
+    <div class="scale"><span>lend to almost everyone</span><span>lend to almost nobody</span></div>
+
+    <div class="kpis">
+      <div class="kpi accent"><div class="k">Approval rate</div><div class="v" id="k-appr">—</div><div class="d" id="k-appr-d">—</div></div>
+      <div class="kpi"><div class="k">Bad rate approved</div><div class="v" id="k-bad">—</div><div class="d" id="k-bad-d">—</div></div>
+      <div class="kpi bad"><div class="k">Expected loss</div><div class="v" id="k-el">—</div><div class="d">PD × LGD × EAD</div></div>
+      <div class="kpi"><div class="k">Revenue</div><div class="v" id="k-rev">—</div><div class="d">margin × exposure</div></div>
+      <div class="kpi good"><div class="k">Profit</div><div class="v" id="k-profit">—</div><div class="d" id="k-profit-d">—</div></div>
+    </div>
+
+    <div class="g2" style="margin-top:18px">
+      <div><div class="chart-title">Profit against cutoff</div><div id="chart-profit"></div></div>
+      <div><div class="chart-title">Score distribution, split at the cutoff</div><div id="chart-dist"></div></div>
+    </div>
+
+    <div class="knobs">
+      <div class="knob">
+        <label for="lgd">Loss given default</label>
+        <div class="row"><input type="range" id="lgd" min="0.2" max="0.95" step="0.01" value="0.75"><output id="lgd-o">0.75</output></div>
+      </div>
+      <div class="knob">
+        <label for="margin">Net margin on exposure</label>
+        <div class="row"><input type="range" id="margin" min="0.01" max="0.15" step="0.005" value="0.05"><output id="margin-o">5.0%</output></div>
+      </div>
+      <div class="knob">
+        <label for="seed">Portfolio seed</label>
+        <div class="row"><input type="number" id="seed" value="42" min="1" max="99999" style="width:90px;background:var(--surface2);color:var(--text);border:1px solid var(--border2);border-radius:7px;padding:6px 8px;font-family:inherit">
+        <button class="btn" id="regen">Regenerate</button></div>
+      </div>
+      <div class="knob" style="min-width:200px">
+        <label>Break-even PD</label>
+        <div class="row"><span class="mono" id="breakeven">—</span>
+        <span class="pill" id="breakeven-note">margin ÷ LGD</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ depth, one click away ═══ -->
+  <details class="deep" id="deep">
+    <summary>Inside the scorecard <span class="hint">— weight of evidence, information value, the fitted model, and the points table</span></summary>
+
+    <div class="card">
+      <h2>Model summary</h2>
+      <p class="lede">Fitted by IRLS on the WoE-coded features. Coefficients near 1.0 are what a
+        well-specified WoE model should produce — the transform has already done the shaping,
+        so the regression mostly has to weight it.</p>
+      <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
+        <div class="kpi"><div class="k">Gini</div><div class="v" id="m-gini">—</div><div class="d" id="m-gini-d">—</div></div>
+        <div class="kpi"><div class="k">KS</div><div class="v" id="m-ks">—</div><div class="d" id="m-ks-d">—</div></div>
+        <div class="kpi"><div class="k">Base rate</div><div class="v" id="m-base">—</div><div class="d">portfolio default rate</div></div>
+        <div class="kpi"><div class="k">Total IV</div><div class="v" id="m-iv">—</div><div class="d">sum across features</div></div>
+      </div>
+      <div class="scroll"><table class="tbl" id="coef"></table></div>
+    </div>
+
+    <div class="card">
+      <h2>Weight of evidence by bin</h2>
+      <p class="lede">WoE is the log of (bin's share of bads ÷ bin's share of goods), so
+        <strong>negative is safer than the book average and positive is riskier</strong>. Bins are
+        merged until the <em>bad rate</em> is monotonic — a scorecard where more utilisation
+        sometimes means less risk cannot survive review, whatever it does for Gini.</p>
+      <div id="woe-tables"></div>
+    </div>
+
+    <div class="card">
+      <h2>The points table</h2>
+      <p class="lede">What a reviewer actually reads. Points are scaled so that
+        <strong id="pdo-note">20 points always doubles the good:bad odds</strong>, which is what
+        makes them additive: a decision is a sum, not a logit.</p>
+      <div class="scroll"><table class="tbl" id="points"></table></div>
+    </div>
+  </details>
+
+  <footer>
+    Synthetic portfolio generated in your browser from a seed — nothing is uploaded.
+    The maths is mirrored in a Python reference and held to it by a parity check.
+    Companion to <a href="https://yaksh-patel.github.io/ml-guide/">ML Atlas</a>.
+  </footer>
+</div>
+
+<script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

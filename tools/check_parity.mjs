@@ -3,7 +3,7 @@
    fails the build rather than silently shipping two different scorecards. */
 import fs from 'node:fs';
 import * as S from '../assets/js/scorecard.js';
-import { gini, ks, economics, profitCurve } from '../assets/js/metrics.js';
+import { gini, ks, economics, profitCurve, makeFastEconomics } from '../assets/js/metrics.js';
 
 const golden = JSON.parse(fs.readFileSync(new URL('./golden.json', import.meta.url)));
 const TOL = 1e-9;
@@ -44,6 +44,19 @@ check('econ_600.profit', e.profit, golden.econ_600.profit);
 
 const best = profitCurve(scored).reduce((a, b) => (b.profit > a.profit ? b : a));
 check('best_cutoff', best.cutoff, golden.best_cutoff);
+
+// the O(log n) slider path must agree with the plain O(n) implementation
+const fast = makeFastEconomics(scored);
+let fastBad = 0;
+for (let c = Math.floor(fast.min) - 5; c <= Math.ceil(fast.max) + 5; c += 1) {
+  for (const [lgd, margin] of [[0.75, 0.05], [0.45, 0.08], [0.9, 0.02]]) {
+    const a = economics(scored, c, lgd, margin), b = fast(c, lgd, margin);
+    if (!close(a.approval_rate, b.approval_rate) || !close(a.profit, b.profit) ||
+        !close(a.bad_rate_approved, b.bad_rate_approved) ||
+        !close(a.expected_loss, b.expected_loss)) fastBad++;
+  }
+}
+check('fast economics matches plain economics at every cutoff', fastBad, 0);
 
 console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${bad} mismatch(es) between JS and the Python reference`);
 process.exit(bad ? 1 : 0);

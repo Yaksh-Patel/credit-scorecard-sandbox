@@ -56,6 +56,16 @@ The synthetic portfolio is tuned so the numbers are defensible rather than flatt
 - Fitted coefficients come out at **≈1.09 on each WoE feature**, which is what a
   well-specified WoE fit should give and a useful sign the pipeline is correct.
 
+## What you can do with it
+
+- **Move the cutoff.** Approval rate, bad rate among approved, expected loss, revenue and
+  profit update together, with the profit-maximising cutoff marked on the curve.
+- **Change the economics.** LGD and margin drive the break-even PD (`margin ÷ LGD`). When it
+  sits below the base rate the cutoff stops being a real decision — which is itself the point.
+- **Reseed the portfolio** to check nothing depends on one lucky draw.
+- **Open "Inside the scorecard"** for the WoE tables, information values with their
+  conventional bands, the fitted coefficients, and the points table a reviewer would read.
+
 ## Running it
 
 ```bash
@@ -65,9 +75,16 @@ python3 -m http.server 8000     # any static server; fetches need HTTP, not file
 ## Checks
 
 ```bash
+python3 tools/reference.py          # the oracle, stdlib only
 python3 tools/reference.py --json   # regenerate the golden values
 node tools/check_parity.mjs         # assert JS matches Python to 1e-9
+
+mkdir -p /tmp/smoke && cd /tmp/smoke && npm init -y >/dev/null && npm i jsdom --silent
+cp <repo>/tools/smoke.mjs . && node smoke.mjs <repo>    # boots the page in jsdom
 ```
 
-Change the maths on one side without the other and the parity check fails — verified by
-drifting a single constant by 0.01 and confirming the build goes red.
+CI runs all four on every push. Each one was verified to actually fail: drifting a single
+constant makes the parity check red, and editing the maths without regenerating makes the
+golden check red. The smoke test asserts the page renders, that raising the cutoff lowers
+approval, that every bad rate is monotonic and every IV stays under the 0.5 proxy
+threshold — a check that cannot go red is worse than no check.
