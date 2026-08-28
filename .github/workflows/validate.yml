@@ -25,11 +25,11 @@ jobs:
 
       # If someone edits the maths in reference.py and forgets to regenerate,
       # the committed golden values silently stop describing the code.
+      # Compared with a tolerance rather than by regenerating and diffing bytes:
+      # math.exp/math.log are libm calls that differ by an ULP between macOS and
+      # Linux, so a byte comparison fails on CI for a file that is entirely correct.
       - name: Golden — committed values match a fresh run
-        run: |
-          python3 tools/reference.py --json
-          git diff --exit-code -- tools/golden.json \
-            || { echo "::error::tools/golden.json is stale — run: python3 tools/reference.py --json"; exit 1; }
+        run: python3 tools/reference.py --check
 
       - name: Parity — JS matches the Python reference to 1e-9
         run: node tools/check_parity.mjs

@@ -285,14 +285,53 @@ if __name__ == '__main__':
     print('  profit-max cutoff %.0f -> approve %.1f%%, bad rate %.3f, profit %.0f'
           % (best['cutoff'], best['approval_rate'] * 100,
              best['bad_rate_approved'], best['profit']))
+    def golden_values():
+        return {'base_rate': br, 'beta': beta,
+                'iv': {f: binning[f]['iv'] for f in FEATURES},
+                'edges': {f: binning[f]['edges'] for f in FEATURES},
+                'woe': {f: [b['woe'] for b in binning[f]['bins']] for f in FEATURES},
+                'bad_rate': {f: [b['bad_rate'] for b in binning[f]['bins']] for f in FEATURES},
+                'gini': gini(scored), 'ks': ks(scored),
+                'econ_600': economics(scored, 600.0),
+                'best_cutoff': best['cutoff']}
+
+    # Compare against the committed golden values with a TOLERANCE, never by
+    # regenerating and diffing bytes: math.exp and math.log are libm calls and
+    # differ by an ULP between macOS and Linux, so a byte comparison fails on CI
+    # for a file that is perfectly correct. Ask whether the numbers agree, not
+    # whether the file is identical.
+    if '--check' in sys.argv:
+        want = json.loads(pathlib.Path('tools/golden.json').read_text())
+        got = golden_values()
+        TOL = 1e-9
+        st = {'worst': 0.0, 'at': '', 'bad': 0}    # module scope, so no nonlocal
+
+        def cmp(path, a, b):
+            if isinstance(a, dict):
+                for k in a:
+                    cmp(path + '.' + str(k), a[k], b[k])
+            elif isinstance(a, list):
+                if len(a) != len(b):
+                    st['bad'] += 1
+                    print('FAIL %s: length %d vs %d' % (path, len(a), len(b)))
+                    return
+                for i, (x, y) in enumerate(zip(a, b)):
+                    cmp('%s[%d]' % (path, i), x, y)
+            else:
+                d = abs(a - b) / max(1.0, abs(a), abs(b))
+                if d > st['worst']:
+                    st['worst'], st['at'] = d, path
+                if d > TOL:
+                    st['bad'] += 1
+                    print('FAIL %s: %r vs %r' % (path, a, b))
+
+        cmp('golden', got, want)
+        print('  worst relative difference %.3e at %s (tolerance %.0e)'
+              % (st['worst'], st['at'], TOL))
+        print('  %s' % ('FAIL: golden.json is stale' if st['bad']
+                        else 'ok: golden.json matches a fresh run'))
+        sys.exit(1 if st['bad'] else 0)
+
     if '--json' in sys.argv:
-        golden = {'base_rate': br, 'beta': beta,
-                  'iv': {f: binning[f]['iv'] for f in FEATURES},
-                  'edges': {f: binning[f]['edges'] for f in FEATURES},
-                  'woe': {f: [b['woe'] for b in binning[f]['bins']] for f in FEATURES},
-                  'bad_rate': {f: [b['bad_rate'] for b in binning[f]['bins']] for f in FEATURES},
-                  'gini': gini(scored), 'ks': ks(scored),
-                  'econ_600': economics(scored, 600.0),
-                  'best_cutoff': best['cutoff']}
-        pathlib.Path('tools/golden.json').write_text(json.dumps(golden, indent=1))
+        pathlib.Path('tools/golden.json').write_text(json.dumps(golden_values(), indent=1))
         print('  wrote tools/golden.json')

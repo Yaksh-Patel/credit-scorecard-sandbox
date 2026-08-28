@@ -77,11 +77,18 @@ python3 -m http.server 8000     # any static server; fetches need HTTP, not file
 ```bash
 python3 tools/reference.py          # the oracle, stdlib only
 python3 tools/reference.py --json   # regenerate the golden values
+python3 tools/reference.py --check  # assert the committed values still match
 node tools/check_parity.mjs         # assert JS matches Python to 1e-9
 
 mkdir -p /tmp/smoke && cd /tmp/smoke && npm init -y >/dev/null && npm i jsdom --silent
 cp <repo>/tools/smoke.mjs . && node smoke.mjs <repo>    # boots the page in jsdom
 ```
+
+One detail worth knowing if you touch the checks: the golden values are compared with a
+**tolerance, never by regenerating and diffing bytes**. `math.exp` and `math.log` are libm
+calls that differ by an ULP between macOS and Linux, so a byte comparison fails on CI for a
+file that is entirely correct — which is exactly what happened on the first run. The right
+question is whether the numbers agree, not whether the file is identical.
 
 CI runs all four on every push. Each one was verified to actually fail: drifting a single
 constant makes the parity check red, and editing the maths without regenerating makes the
