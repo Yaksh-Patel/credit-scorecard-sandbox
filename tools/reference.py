@@ -260,6 +260,57 @@ def profit_curve(scored, lo=None, hi=None, step=5.0, **kw):
     return out
 
 
+
+# ── reject inference ─────────────────────────────────────────────────────────
+# Mirrors assets/js/reject.js. Only demonstrable because the portfolio is
+# synthetic: every applicant carries a true outcome including the declined ones,
+# which is exactly the counterfactual production does not have.
+POLICIES = {
+    'utilisation + enquiries': lambda r: -(1.4 * r['utilisation'] + 0.16 * r['inquiries_6m']),
+    'debt-to-income only':     lambda r: -r['dti'],
+    'length of history':       lambda r: r['age_months'],
+}
+
+def _train_on(rows):
+    binning = build_bins(rows)
+    X, y = design(rows, binning)
+    return binning, fit(X, y)
+
+def _gini_of(m, rows):
+    return gini(score_rows(rows, m[0], m[1]))
+
+def _shuffled(n, seed):
+    rnd = mulberry32(seed)
+    return [i for i, _ in sorted(((i, rnd()) for i in range(n)), key=lambda t: t[1])]
+
+def reject_experiment(rows, policy='utilisation + enquiries', decline_frac=0.5,
+                      random_accept=0.0, lgd=0.75, seed=99):
+    fn = POLICIES[policy]
+    srt = sorted(rows, key=fn)
+    n_dec = int(round(len(rows) * decline_frac))
+    declined, accepted = srt[:n_dec], srt[n_dec:]
+    order = _shuffled(len(declined), seed)
+    k = int(round(len(declined) * random_accept))
+    extra = [declined[i] for i in order[:k]]
+    train = accepted + extra
+
+    m_train, m_full = _train_on(train), _train_on(rows)
+    reported = _gini_of(m_train, accepted)
+    through = _gini_of(m_train, rows)
+    ceiling = _gini_of(m_full, rows)
+    baseline = _gini_of(_train_on(accepted), rows) if k else through
+    return {
+        'accepted': len(accepted), 'declined': len(declined), 'randomAccepted': k,
+        'trainN': len(train),
+        'reported': reported, 'through': through, 'ceiling': ceiling,
+        'measurementError': reported - through,     # sign is NOT predictable
+        'lostToCensoring': ceiling - through,        # always positive
+        'gapClosed': ((through - baseline) / (ceiling - baseline)
+                      if ceiling - baseline > 1e-12 else 0.0),
+        'cost': sum(r['pd_true'] * lgd * r['ead'] for r in extra),
+    }
+
+
 if __name__ == '__main__':
     rows = make_portfolio()
     br = sum(r['default'] for r in rows) / len(rows)
@@ -293,7 +344,11 @@ if __name__ == '__main__':
                 'bad_rate': {f: [b['bad_rate'] for b in binning[f]['bins']] for f in FEATURES},
                 'gini': gini(scored), 'ks': ks(scored),
                 'econ_600': economics(scored, 600.0),
-                'best_cutoff': best['cutoff']}
+                'best_cutoff': best['cutoff'],
+                'reject': {p: reject_experiment(rows, policy=p, decline_frac=0.5,
+                                                random_accept=ra)
+                           for p in POLICIES for ra in [0.0]},
+                'reject_ra5': reject_experiment(rows, decline_frac=0.5, random_accept=0.05)}
 
     # Compare against the committed golden values with a TOLERANCE, never by
     # regenerating and diffing bytes: math.exp and math.log are libm calls and

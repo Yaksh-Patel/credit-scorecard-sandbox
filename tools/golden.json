@@ -116,5 +116,59 @@
   "revenue": 1668337.207000006,
   "profit": 1412353.3339145135
  },
- "best_cutoff": 565.0
+ "best_cutoff": 565.0,
+ "reject": {
+  "utilisation + enquiries": {
+   "accepted": 10000,
+   "declined": 10000,
+   "randomAccepted": 0,
+   "trainN": 10000,
+   "reported": 0.4949915554288261,
+   "through": 0.5304187425738738,
+   "ceiling": 0.6037575491042002,
+   "measurementError": -0.03542718714504767,
+   "lostToCensoring": 0.07333880653032643,
+   "gapClosed": 0.0,
+   "cost": 0
+  },
+  "debt-to-income only": {
+   "accepted": 10000,
+   "declined": 10000,
+   "randomAccepted": 0,
+   "trainN": 10000,
+   "reported": 0.5847803507950673,
+   "through": 0.5711370726920806,
+   "ceiling": 0.6037575491042002,
+   "measurementError": 0.013643278102986711,
+   "lostToCensoring": 0.032620476412119626,
+   "gapClosed": 0.0,
+   "cost": 0
+  },
+  "length of history": {
+   "accepted": 10000,
+   "declined": 10000,
+   "randomAccepted": 0,
+   "trainN": 10000,
+   "reported": 0.5899615803839932,
+   "through": 0.5689976725675184,
+   "ceiling": 0.6037575491042002,
+   "measurementError": 0.020963907816474725,
+   "lostToCensoring": 0.03475987653668178,
+   "gapClosed": 0.0,
+   "cost": 0
+  }
+ },
+ "reject_ra5": {
+  "accepted": 10000,
+  "declined": 10000,
+  "randomAccepted": 500,
+  "trainN": 10500,
+  "reported": 0.5014135854275447,
+  "through": 0.5633830307753019,
+  "ceiling": 0.6037575491042002,
+  "measurementError": -0.06196944534775728,
+  "lostToCensoring": 0.04037451832889827,
+  "gapClosed": 0.4494794742507441,
+  "cost": 169711.1890007199
+ }
 }

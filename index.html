@@ -117,6 +117,54 @@
     </div>
   </details>
 
+  <details class="deep" id="deep-reject">
+    <summary>Reject inference <span class="hint">— the constraint that is unique to lending</span></summary>
+
+    <div class="card">
+      <p class="lede">You only observe repayment for applicants you <em>approved</em>. The declined ones
+        have no outcome — not a missing label, but an outcome that was never allowed to happen. So your
+        training set is exactly the population your previous policy already selected as good risks.
+        This panel can show you the damage only because the portfolio is synthetic and every applicant
+        carries a true outcome, including the declined. <strong>That counterfactual is precisely what
+        production does not have</strong>, which is why the honest remedies cost money.</p>
+
+      <div class="knobs" style="border-top:none;margin-top:0;padding-top:0">
+        <div class="knob" style="min-width:210px">
+          <label for="rej-policy">Incumbent policy (what it declined on)</label>
+          <select id="rej-policy" style="background:var(--surface2);color:var(--text);border:1px solid var(--border2);border-radius:7px;padding:7px 8px;font-family:inherit;font-size:13px"></select>
+        </div>
+        <div class="knob">
+          <label for="rej-decline">Declined by that policy</label>
+          <div class="row"><input type="range" id="rej-decline" min="0.05" max="0.7" step="0.05" value="0.5"><output id="rej-decline-o">50%</output></div>
+        </div>
+        <div class="knob">
+          <label for="rej-random">Random accepts below the cutoff</label>
+          <div class="row"><input type="range" id="rej-random" min="0" max="0.4" step="0.01" value="0"><output id="rej-random-o">0%</output></div>
+        </div>
+      </div>
+
+      <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-top:16px">
+        <div class="kpi"><div class="k">Reported Gini</div><div class="v" id="r-rep">—</div><div class="d">measured on accepts</div></div>
+        <div class="kpi accent"><div class="k">Through-the-door Gini</div><div class="v" id="r-thru">—</div><div class="d">the population you apply it to</div></div>
+        <div class="kpi"><div class="k">Ceiling</div><div class="v" id="r-ceil">—</div><div class="d">if you could train on everyone</div></div>
+        <div class="kpi bad"><div class="k">Lost to censoring</div><div class="v" id="r-lost">—</div><div class="d">ceiling − through-the-door</div></div>
+      </div>
+
+      <div id="r-verdict" class="note" style="margin-top:16px"></div>
+
+      <div class="g2" style="margin-top:16px">
+        <div>
+          <div class="chart-title">Closing the gap costs real money</div>
+          <div id="chart-reject"></div>
+        </div>
+        <div>
+          <div class="chart-title">What each remedy actually buys</div>
+          <div class="scroll"><table class="tbl" id="r-remedies"></table></div>
+        </div>
+      </div>
+    </div>
+  </details>
+
   <footer>
     Synthetic portfolio generated in your browser from a seed — nothing is uploaded.
     The maths is mirrored in a Python reference and held to it by a parity check.

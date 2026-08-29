@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import * as S from '../assets/js/scorecard.js';
 import { gini, ks, economics, profitCurve, makeFastEconomics } from '../assets/js/metrics.js';
+import { rejectExperiment, POLICIES } from '../assets/js/reject.js';
 
 const golden = JSON.parse(fs.readFileSync(new URL('./golden.json', import.meta.url)));
 const TOL = 1e-9;
@@ -57,6 +58,22 @@ for (let c = Math.floor(fast.min) - 5; c <= Math.ceil(fast.max) + 5; c += 1) {
   }
 }
 check('fast economics matches plain economics at every cutoff', fastBad, 0);
+
+// reject inference: the panel's whole argument rests on these numbers
+for (const policy of Object.keys(POLICIES)) {
+  const r = rejectExperiment(rows, { policy, declineFrac: 0.5, randomAccept: 0 });
+  const w = golden.reject[policy];
+  for (const key of ['reported', 'through', 'ceiling', 'lostToCensoring', 'measurementError'])
+    check(`reject[${policy}].${key}`, r[key], w[key]);
+}
+const ra5 = rejectExperiment(rows, { declineFrac: 0.5, randomAccept: 0.05 });
+for (const key of ['through', 'cost', 'gapClosed', 'randomAccepted'])
+  check(`reject+5% random.${key}`, ra5[key], golden.reject_ra5[key]);
+
+// the claim the panel makes: censoring ALWAYS costs discrimination
+check('training on accepts only always loses Gini',
+  Object.keys(POLICIES).every(p =>
+    rejectExperiment(rows, { policy: p, declineFrac: 0.5 }).lostToCensoring > 0), true);
 
 console.log(`\n${bad ? 'FAIL' : 'PASS'}: ${bad} mismatch(es) between JS and the Python reference`);
 process.exit(bad ? 1 : 0);

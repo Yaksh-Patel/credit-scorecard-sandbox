@@ -63,6 +63,7 @@ The synthetic portfolio is tuned so the numbers are defensible rather than flatt
 - **Change the economics.** LGD and margin drive the break-even PD (`margin ÷ LGD`). When it
   sits below the base rate the cutoff stops being a real decision — which is itself the point.
 - **Reseed the portfolio** to check nothing depends on one lucky draw.
+- **Open "Reject inference"** for the constraint unique to lending — see below.
 - **Open "Inside the scorecard"** for the WoE tables, information values with their
   conventional bands, the fitted coefficients, and the points table a reviewer would read.
 
@@ -72,6 +73,35 @@ Pages is published by the `deploy` job in `.github/workflows/validate.yml`, whic
 **only after every check passes** — a branch-based deploy would publish whatever was
 pushed, broken or not. `configure-pages` sets Settings → Pages → Source to *GitHub Actions*
 itself, so it does not depend on remembering a toggle.
+
+## What reject inference actually showed
+
+You only observe repayment for applicants you approved, so the training set is the
+population your previous policy already selected as good risks. The panel can measure the
+damage only because the portfolio is synthetic and the declined applicants carry true
+outcomes — the counterfactual production never has.
+
+Simulating it across three incumbent policies, three seeds and two decline rates gave one
+robust result and one that surprised me:
+
+| | |
+|---|---|
+| **Systematic** | Training on accepts only lost between **0.014 and 0.081 Gini** against a model trained on the full through-the-door population — in every one of the 18 configurations |
+| **Not systematic** | The reported Gini landed anywhere from **0.087 below** the through-the-door figure to **0.048 above** it. The sign flipped with the incumbent policy: 9 of 18 below, 9 above |
+
+Range restriction attenuates measured discrimination while the accepted population is
+simultaneously easier to rank, and which wins depends on what the old policy selected on.
+**You cannot correct a bias whose direction you cannot predict**, which is exactly why the
+remedies have to bring in outside information rather than adjust the number.
+
+The random-accept remedy is priced in the panel, and shows sharp diminishing returns — at
+a 50% decline rate, 2% random accepts close 24% of the gap for about £65k, 5% close 45%
+for £170k, and 40% close only 71% for £1.4M. That is the "permanent research budget"
+argument made concrete.
+
+> This contradicted a claim in [ML Atlas](https://github.com/Yaksh-Patel/ml-guide) topic 45,
+> which said measured performance is *optimistic*. Building this is what caught it, and the
+> atlas has been corrected.
 
 ## Running it
 

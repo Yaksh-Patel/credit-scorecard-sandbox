@@ -80,6 +80,45 @@ $('optimum').dispatchEvent(new window.Event('click'));
 check('optimum button jumps to best cutoff',
   +$('cutoff').value === window.__csb.best.cutoff, $('cutoff').value);
 
+// ---- reject inference panel ----
+$('deep-reject').open = true;
+$('deep-reject').dispatchEvent(new window.Event('toggle'));
+console.log('\nreject panel:', txt('r-rep'), '/', txt('r-thru'), '/', txt('r-ceil'), 'lost', txt('r-lost'));
+
+check('reject KPIs populated', txt('r-thru') !== '—' && txt('r-ceil') !== '—');
+check('reject chart rendered', $('chart-reject').querySelector('svg'));
+check('remedies table populated', $('r-remedies').querySelectorAll('tr').length >= 5);
+check('ceiling exceeds through-the-door',
+  parseFloat(txt('r-ceil')) > parseFloat(txt('r-thru')), txt('r-ceil') + ' vs ' + txt('r-thru'));
+
+// the panel's central claim, checked across every incumbent policy
+const opts = [...$('rej-policy').options].map(o => o.value);
+check('three incumbent policies offered', opts.length === 3, opts);
+let allLose = true, signs = new Set();
+for (const p of opts) {
+  $('rej-policy').value = p;
+  $('rej-policy').dispatchEvent(new window.Event('change'));
+  // read the number from the model, not the DOM: the display uses a typographic
+  // minus (U+2212) that parseFloat cannot read
+  const lost = window.__csb.rejCurve[0].lostToCensoring;
+  if (!(lost > 0)) allLose = false;
+  signs.add(Math.sign(parseFloat(txt('r-rep')) - parseFloat(txt('r-thru'))));
+}
+check('censoring costs Gini under every policy', allLose);
+check('measurement error changes sign across policies (the whole point)',
+  signs.size > 1, [...signs]);
+
+// spending money must close the gap
+$('rej-policy').value = 'utilisation + enquiries';
+$('rej-policy').dispatchEvent(new window.Event('change'));
+const before0 = parseFloat(txt('r-thru'));
+$('rej-random').value = '0.1';
+$('rej-random').dispatchEvent(new window.Event('input'));
+check('random accepts improve through-the-door Gini',
+  parseFloat(txt('r-thru')) > before0, before0 + ' -> ' + txt('r-thru'));
+check('the remedy costs money',
+  window.__csb.rejCurve.some(c => c.cost > 0));
+
 check('no console/jsdom errors', errors.length === 0, errors.slice(0, 3));
 
 console.log('\n---- checks ----');

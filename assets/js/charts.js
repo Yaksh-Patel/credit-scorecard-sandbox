@@ -107,3 +107,33 @@ export function woeChart(bins, { w = 300, h = 96 } = {}) {
 }
 
 export { fmtMoney, esc };
+
+/* ---- gap closed against the cost of closing it -------------------------- */
+export function rejectChart(points, current, { w = 560, h = 220 } = {}) {
+  const pad = { l: 54, r: 14, t: 16, b: 32 };
+  const f = frame(w, h, pad);
+  const xs = points.map(p => p.cost), ys = points.map(p => p.through);
+  const x0 = 0, x1 = Math.max(...xs, 1);
+  const lo = Math.min(...ys), hi = Math.max(...ys, points[0].ceiling);
+  const pad2 = (hi - lo) * 0.15 || 0.01;
+  const py = v => f.y(v, lo - pad2, hi + pad2), px = v => f.x(v, x0, x1);
+
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${px(p.cost).toFixed(1)},${py(p.through).toFixed(1)}`).join('');
+  const ceil = points[0].ceiling;
+  const ticks = [lo, (lo + hi) / 2, hi].map(v =>
+    `<line x1="${pad.l}" y1="${py(v).toFixed(1)}" x2="${w - pad.r}" y2="${py(v).toFixed(1)}" stroke="var(--grid)"/>
+     <text x="${pad.l - 8}" y="${(py(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--text3)">${v.toFixed(2)}</text>`).join('');
+  const xt = [x0, x1 / 2, x1].map(v =>
+    `<text x="${px(v).toFixed(1)}" y="${h - 10}" text-anchor="middle" font-size="10" fill="var(--text3)">£${fmtMoney(v)}</text>`).join('');
+
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Gini against the cost of random accepts">
+    ${ticks}${xt}
+    <line x1="${pad.l}" y1="${py(ceil).toFixed(1)}" x2="${w - pad.r}" y2="${py(ceil).toFixed(1)}"
+          stroke="var(--amber)" stroke-dasharray="4 3"/>
+    <text x="${w - pad.r}" y="${(py(ceil) - 5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--amber)">ceiling ${ceil.toFixed(3)}</text>
+    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+    ${points.map(p => `<circle cx="${px(p.cost).toFixed(1)}" cy="${py(p.through).toFixed(1)}" r="2.5" fill="var(--accent)" opacity=".55"/>`).join('')}
+    <circle cx="${px(current.cost).toFixed(1)}" cy="${py(current.through).toFixed(1)}" r="5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/>
+    <text x="${pad.l}" y="${pad.t}" font-size="10.5" fill="var(--text3)">through-the-door Gini vs losses deliberately incurred</text>
+  </svg>`;
+}
