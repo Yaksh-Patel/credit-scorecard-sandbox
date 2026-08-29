@@ -179,6 +179,24 @@ check('scenario switch updates the verdict',
       txt('d-verdict').includes('defeats a single monitoring number'),
       txt('d-verdict').slice(0, 60));
 
+// ---- intro, deep links and cross-links ----
+check('intro present', $('intro') && $('intro').textContent.includes('synthetic portfolio'));
+check('intro links to all three panels',
+  ['#reject', '#fairness', '#drift'].every(h => $('intro').innerHTML.includes(h)));
+
+const atlas = [...d.querySelectorAll('a[href*="ml-guide"]')].map(a => a.getAttribute('href'));
+check('cross-links to the atlas present', atlas.length >= 3, atlas.length);
+check('cross-links use real topic ids',
+  atlas.some(h => h.includes('#creditrisk')) && atlas.some(h => h.includes('#responsibleai')),
+  atlas);
+
+for (const [hash, id] of Object.entries({ reject: 'deep-reject', fairness: 'deep-fair', drift: 'deep-drift' })) {
+  $(id).open = false;
+  window.location.hash = '#' + hash;
+  window.__csb.openFromHash();
+  check(`deep link #${hash} opens its panel`, $(id).open, $(id).open);
+}
+
 check('no console/jsdom errors', errors.length === 0, errors.slice(0, 3));
 
 console.log('\n---- checks ----');

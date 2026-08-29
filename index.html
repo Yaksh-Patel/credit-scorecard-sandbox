@@ -33,6 +33,19 @@
 
 <div class="wrap">
 
+  <div class="card" id="intro" style="border-left:3px solid var(--accent)">
+    <p style="margin:0 0 10px">A lender's central decision is a single number: the score below which
+      you say no. Move it up and losses fall along with the business; move it down and you grow into
+      defaults. This page lets you <strong>build the scorecard</strong> that produces the score, then
+      <strong>operate it</strong> and watch what the choice costs.</p>
+    <p class="lede" style="margin:0">Everything runs on a synthetic portfolio of 20,000 applicants
+      generated in your browser from a seed — nothing is uploaded, and reseeding gives you a fresh
+      book. Start with the slider. The three panels below it cover the parts of credit risk that
+      only show up once you have a working scorecard: <a href="#reject">what you cannot learn</a>
+      from applicants you declined, <a href="#fairness">who the cutoff falls on</a>, and
+      <a href="#drift">how you find out</a> the population moved.</p>
+  </div>
+
   <!-- ═══ the hook: the decision and what it costs ═══ -->
   <div class="card">
     <div class="cutoff-row">
@@ -117,7 +130,7 @@
     </div>
   </details>
 
-  <details class="deep" id="deep-reject">
+  <details class="deep" id="deep-reject"><a id="reject"></a>
     <summary>Reject inference <span class="hint">— the constraint that is unique to lending</span></summary>
 
     <div class="card">
@@ -126,7 +139,8 @@
         training set is exactly the population your previous policy already selected as good risks.
         This panel can show you the damage only because the portfolio is synthetic and every applicant
         carries a true outcome, including the declined. <strong>That counterfactual is precisely what
-        production does not have</strong>, which is why the honest remedies cost money.</p>
+        production does not have</strong>, which is why the honest remedies cost money.
+        <a href="https://yaksh-patel.github.io/ml-guide/#creditrisk" target="_blank" rel="noopener">Theory: ML Atlas, credit risk →</a></p>
 
       <div class="knobs" style="border-top:none;margin-top:0;padding-top:0">
         <div class="knob" style="min-width:210px">
@@ -165,14 +179,15 @@
     </div>
   </details>
 
-  <details class="deep" id="deep-fair">
+  <details class="deep" id="deep-fair"><a id="fairness"></a>
     <summary>Fairness <span class="hint">— and why you cannot satisfy every definition at once</span></summary>
 
     <div class="card">
       <p class="lede">The scorecard never sees the protected attribute. Group B is simply correlated
         with the risk features — structural disadvantage showing up in the observables — and that
         alone is enough to produce disparate impact. <strong>"We removed the attribute" is not a
-        defence</strong>, and you need the attribute recorded to measure any of this at all.</p>
+        defence</strong>, and you need the attribute recorded to measure any of this at all.
+        <a href="https://yaksh-patel.github.io/ml-guide/#responsibleai" target="_blank" rel="noopener">Theory: ML Atlas, responsible AI →</a></p>
 
       <div class="knobs" style="border-top:none;margin-top:0;padding-top:0">
         <div class="knob" style="min-width:230px">
@@ -208,14 +223,15 @@
     </div>
   </details>
 
-  <details class="deep" id="deep-drift">
+  <details class="deep" id="deep-drift"><a id="drift"></a>
     <summary>Population stability <span class="hint">— why PSI is the early warning and Gini arrives a year late</span></summary>
 
     <div class="card">
       <p class="lede">Gini tells you whether the model still discriminates, but only once outcomes
         have matured — with a 12-month performance window that is a <strong>year-lagging</strong>
         indicator. PSI tells you whether the population has moved, and it is available today.
-        Teams that monitor only discrimination find out three quarters after it started.</p>
+        Teams that monitor only discrimination find out three quarters after it started.
+        <a href="https://yaksh-patel.github.io/ml-guide/#creditrisk" target="_blank" rel="noopener">Theory: ML Atlas, credit risk →</a></p>
 
       <div class="knobs" style="border-top:none;margin-top:0;padding-top:0">
         <div class="knob" style="min-width:230px">

@@ -380,6 +380,27 @@ $('theme').addEventListener('click', () => {
   refresh();                       // charts read colours from CSS variables
 });
 
+/* ---- deep links --------------------------------------------------------- */
+/* #reject / #fairness / #drift open and scroll to a panel, so one panel can be
+   sent as a link. The <a id> anchors live inside each <details>, which a
+   closed <details> would otherwise hide from the browser's own scrolling. */
+const PANELS = {
+  reject: ['deep-reject', renderReject],
+  fairness: ['deep-fair', renderFair],
+  drift: ['deep-drift', renderDrift],
+};
+
+function openFromHash() {
+  const hit = PANELS[(window.location.hash || '').replace('#', '')];
+  if (!hit) return;
+  const [id, render] = hit;
+  const el = $(id);
+  el.open = true;
+  render();                       // call it directly rather than firing a synthetic toggle
+  el.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+}
+window.addEventListener('hashchange', openFromHash);
+
 /* ---- boot -------------------------------------------------------------- */
 $('rej-policy').innerHTML = Object.keys(POLICIES)
   .map(p => `<option value="${p}">${p}</option>`).join('');
@@ -390,11 +411,12 @@ syncKnobLabels();
 build(42);
 $('cutoff').value = 565;
 refresh({ rebuild: true });
+openFromHash();
 
 // expose for the smoke test
 window.__csb = { get model() { return M; }, get curve() { return curve; },
                  get best() { return best; }, get rejCurve() { return rejCurve; },
-                 refresh, build, renderReject, renderFair, renderDrift,
+                 refresh, build, renderReject, renderFair, renderDrift, openFromHash,
                  drift: sc => driftReport(M.rows, M.scored, M.binning, M.beta, sc, +$('cutoff').value),
                  fairness: (st, strength) => applyStrategy(M.rows, M.scored,
                    assignGroups(M.rows, strength ?? +$('f-strength').value),
