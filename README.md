@@ -64,6 +64,8 @@ The synthetic portfolio is tuned so the numbers are defensible rather than flatt
   sits below the base rate the cutoff stops being a real decision — which is itself the point.
 - **Reseed the portfolio** to check nothing depends on one lucky draw.
 - **Open "Reject inference"** for the constraint unique to lending — see below.
+- **Open "Fairness"** to watch a group-blind model fail the four-fifths rule, then watch
+  fixing that break something else.
 - **Open "Inside the scorecard"** for the WoE tables, information values with their
   conventional bands, the fitted coefficients, and the points table a reviewer would read.
 
@@ -102,6 +104,27 @@ argument made concrete.
 > This contradicted a claim in [ML Atlas](https://github.com/Yaksh-Patel/ml-guide) topic 45,
 > which said measured performance is *optimistic*. Building this is what caught it, and the
 > atlas has been corrected.
+
+## What the fairness panel demonstrates
+
+The scorecard never sees the protected attribute. Group B is only *correlated* with the
+risk features — structural disadvantage showing up in the observables — and that alone is
+enough. At the default settings:
+
+| Strategy | Cutoffs A/B | Disparate impact | TPR gap | Bad-rate gap | Profit |
+|---|---|---|---|---|---|
+| Single cutoff | 565 / 565 | **0.779** — fails 4/5ths | 0.159 | 0.0093 | £2.18M |
+| Equalise selection rate | 565 / 547.2 | 0.996 | 0.010 | **0.0221** | £2.08M |
+| Equalise TPR | 565 / 548.7 | 0.983 | 0.001 | **0.0221** | £2.09M |
+
+Fixing disparate impact more than doubles the bad-rate gap and costs ~£104k. That is the
+**impossibility theorem**, not a bug: with unequal base rates you cannot have selection
+parity, equal TPR and predictive parity simultaneously. You pick the one your domain can
+defend and say so out loud.
+
+Both mitigations work by giving group B a different cutoff — which in US employment and
+credit can constitute **disparate treatment**, unlawful even when the intent is to reduce
+disparate impact. The cheapest technical fix is often the least deployable one.
 
 ## Running it
 

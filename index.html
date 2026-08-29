@@ -165,6 +165,49 @@
     </div>
   </details>
 
+  <details class="deep" id="deep-fair">
+    <summary>Fairness <span class="hint">— and why you cannot satisfy every definition at once</span></summary>
+
+    <div class="card">
+      <p class="lede">The scorecard never sees the protected attribute. Group B is simply correlated
+        with the risk features — structural disadvantage showing up in the observables — and that
+        alone is enough to produce disparate impact. <strong>"We removed the attribute" is not a
+        defence</strong>, and you need the attribute recorded to measure any of this at all.</p>
+
+      <div class="knobs" style="border-top:none;margin-top:0;padding-top:0">
+        <div class="knob" style="min-width:230px">
+          <label for="f-strategy">Mitigation</label>
+          <select id="f-strategy" style="background:var(--surface2);color:var(--text);border:1px solid var(--border2);border-radius:7px;padding:7px 8px;font-family:inherit;font-size:13px"></select>
+        </div>
+        <div class="knob">
+          <label for="f-strength">How much disadvantage is in the features</label>
+          <div class="row"><input type="range" id="f-strength" min="0" max="1.6" step="0.1" value="0.9"><output id="f-strength-o">0.9</output></div>
+        </div>
+      </div>
+
+      <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-top:16px">
+        <div class="kpi"><div class="k">Disparate impact ratio</div><div class="v" id="f-di">—</div><div class="d" id="f-di-d">four-fifths rule</div></div>
+        <div class="kpi"><div class="k">TPR gap</div><div class="v" id="f-tpr">—</div><div class="d">equal opportunity</div></div>
+        <div class="kpi"><div class="k">Bad-rate gap</div><div class="v" id="f-bad">—</div><div class="d">predictive parity</div></div>
+        <div class="kpi"><div class="k">Profit</div><div class="v" id="f-profit">—</div><div class="d" id="f-profit-d">—</div></div>
+      </div>
+
+      <div id="f-verdict" class="note" style="margin-top:16px"></div>
+
+      <div class="scroll"><table class="tbl" id="f-table"></table></div>
+
+      <div class="box" style="margin-top:16px;border:1px solid var(--border);border-radius:10px;padding:13px 15px;background:var(--surface2)">
+        <strong style="font-size:13px">⚠️ The legal trap in the easiest fix</strong>
+        <p style="margin:6px 0 0;font-size:13px;color:var(--text2)">Both mitigations here work by giving
+          group B a <em>different cutoff</em>. That is the cheapest way to equalise a fairness metric, and in
+          US employment and credit it can constitute <strong>disparate treatment</strong> — explicitly using a
+          protected attribute in the decision — which is unlawful even when the intent is to reduce disparate
+          impact. Post-processing is technically the simplest mitigation and often the least deployable in
+          exactly the regulated domains that need it. Fixing the data or the objective is slower and safer.</p>
+      </div>
+    </div>
+  </details>
+
   <footer>
     Synthetic portfolio generated in your browser from a seed — nothing is uploaded.
     The maths is mirrored in a Python reference and held to it by a parity check.

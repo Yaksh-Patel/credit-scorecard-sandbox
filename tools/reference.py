@@ -311,6 +311,69 @@ def reject_experiment(rows, policy='utilisation + enquiries', decline_frac=0.5,
     }
 
 
+
+# ── fairness ─────────────────────────────────────────────────────────────────
+# Mirrors assets/js/fairness.js. Groups use their own rng stream so nothing
+# above this line changes.
+def assign_groups(rows, strength=0.9, seed=7):
+    rnd = mulberry32(seed)
+    out = []
+    for r in rows:
+        zu = (r['utilisation'] - 0.42) / 0.20
+        zd = (r['dti'] - 0.37) / 0.18
+        p = 1.0 / (1.0 + math.exp(-(strength * (0.6 * zu + 0.6 * zd) - 0.15)))
+        out.append('B' if rnd() < p else 'A')
+    return out
+
+def group_metrics(rows, scored, groups, cutoffs, lgd=0.75, margin=0.05):
+    out = {}
+    for k in ('A', 'B'):
+        idx = [i for i, gg in enumerate(groups) if gg == k]
+        c = cutoffs[k]
+        appr = bad = goods = goods_appr = base = 0
+        profit = 0.0
+        for i in idx:
+            ok = scored[i]['points'] >= c
+            base += rows[i]['default']
+            if not rows[i]['default']:
+                goods += 1
+                if ok: goods_appr += 1
+            if ok:
+                appr += 1; bad += rows[i]['default']
+                profit += margin * rows[i]['ead'] - scored[i]['pd'] * lgd * rows[i]['ead']
+        out[k] = {'n': len(idx), 'cutoff': c,
+                  'baseRate': base / (len(idx) or 1),
+                  'selection': appr / (len(idx) or 1),
+                  'tpr': goods_appr / (goods or 1),
+                  'badApproved': bad / (appr or 1),
+                  'profit': profit}
+    sel = [out['A']['selection'], out['B']['selection']]
+    out['di'] = min(sel) / (max(sel) or 1)
+    out['tprGap'] = abs(out['A']['tpr'] - out['B']['tpr'])
+    out['badGap'] = abs(out['A']['badApproved'] - out['B']['badApproved'])
+    out['profit'] = out['A']['profit'] + out['B']['profit']
+    return out
+
+def equalising_cutoff(rows, scored, groups, anchor, key, lgd=0.75, margin=0.05):
+    target = group_metrics(rows, scored, groups, {'A': anchor, 'B': anchor}, lgd, margin)['A'][key]
+    lo, hi = 400.0, 800.0
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        v = group_metrics(rows, scored, groups, {'A': anchor, 'B': mid}, lgd, margin)['B'][key]
+        if v < target: hi = mid
+        else: lo = mid
+    return (lo + hi) / 2
+
+def apply_strategy(rows, scored, groups, anchor, strategy, lgd=0.75, margin=0.05):
+    cut = {'A': anchor, 'B': anchor}
+    if strategy == 'equalise selection rate':
+        cut = {'A': anchor, 'B': equalising_cutoff(rows, scored, groups, anchor, 'selection', lgd, margin)}
+    elif strategy == 'equalise TPR':
+        cut = {'A': anchor, 'B': equalising_cutoff(rows, scored, groups, anchor, 'tpr', lgd, margin)}
+    return {'cutoffs': cut,
+            'metrics': group_metrics(rows, scored, groups, cut, lgd, margin)}
+
+
 if __name__ == '__main__':
     rows = make_portfolio()
     br = sum(r['default'] for r in rows) / len(rows)
@@ -348,7 +411,9 @@ if __name__ == '__main__':
                 'reject': {p: reject_experiment(rows, policy=p, decline_frac=0.5,
                                                 random_accept=ra)
                            for p in POLICIES for ra in [0.0]},
-                'reject_ra5': reject_experiment(rows, decline_frac=0.5, random_accept=0.05)}
+                'reject_ra5': reject_experiment(rows, decline_frac=0.5, random_accept=0.05),
+                'fairness': {st: apply_strategy(rows, scored, assign_groups(rows), 565.0, st)
+                             for st in ('single cutoff', 'equalise selection rate', 'equalise TPR')}}
 
     # Compare against the committed golden values with a TOLERANCE, never by
     # regenerating and diffing bytes: math.exp and math.log are libm calls and

@@ -4,6 +4,7 @@ import * as S from './scorecard.js';
 import { gini, ks, makeFastEconomics } from './metrics.js';
 import { profitChart, distributionChart, woeChart, rejectChart, fmtMoney } from './charts.js';
 import { rejectExperiment, POLICIES } from './reject.js';
+import { assignGroups, applyStrategy, STRATEGIES } from './fairness.js';
 
 const $ = id => document.getElementById(id);
 const pct = (v, d = 1) => (v * 100).toFixed(d) + '%';
@@ -215,6 +216,58 @@ function renderReject() {
        <td>${pct(c.gapClosed, 0)} of the gap closed — real losses, deliberately incurred</td></tr>`).join('');
 }
 
+/* ---- fairness ----------------------------------------------------------- */
+function renderFair() {
+  const strength = +$('f-strength').value;
+  const strategy = $('f-strategy').value;
+  const anchor = +$('cutoff').value;
+  const lgd = +$('lgd').value, margin = +$('margin').value;
+  $('f-strength-o').textContent = strength.toFixed(1);
+
+  const groups = assignGroups(M.rows, strength);
+  const base = applyStrategy(M.rows, M.scored, groups, anchor, 'single cutoff', lgd, margin);
+  const cur = applyStrategy(M.rows, M.scored, groups, anchor, strategy, lgd, margin);
+  const m = cur.metrics;
+
+  $('f-di').textContent = m.di.toFixed(3);
+  $('f-di').style.color = m.di < 0.8 ? 'var(--red)' : 'var(--green)';
+  $('f-di-d').textContent = m.di < 0.8 ? 'below 0.80 — fails the four-fifths rule' : 'passes the four-fifths rule';
+  $('f-tpr').textContent = pct(m.tprGap, 1);
+  $('f-bad').textContent = pct(m.badGap, 2);
+  $('f-profit').textContent = money(m.profit);
+  const dp = m.profit - base.metrics.profit;
+  $('f-profit-d').textContent = strategy === 'single cutoff' ? 'unmitigated'
+    : (dp < 0 ? money(dp) + ' vs a single cutoff' : 'no cost');
+
+  $('f-table').innerHTML =
+    '<tr><th>Group</th><th class="num">n</th><th class="num">Cutoff</th><th class="num">Base rate</th>' +
+    '<th class="num">Selection rate</th><th class="num">TPR</th><th class="num">Bad rate approved</th></tr>' +
+    ['A', 'B'].map(g => {
+      const x = m[g];
+      return `<tr><td><strong>Group ${g}</strong>${g === 'B' ? ' <span class="pill">disadvantaged</span>' : ''}</td>
+        <td class="num">${x.n.toLocaleString()}</td>
+        <td class="num">${x.cutoff.toFixed(1)}</td>
+        <td class="num">${pct(x.baseRate, 2)}</td>
+        <td class="num">${pct(x.selection, 1)}</td>
+        <td class="num">${pct(x.tpr, 1)}</td>
+        <td class="num">${pct(x.badApproved, 2)}</td></tr>`;
+    }).join('');
+
+  const gapBase = base.metrics.badGap;
+  $('f-verdict').innerHTML = strategy === 'single cutoff'
+    ? `One cutoff for everyone. Group B's base rate is <strong>${pct(m.B.baseRate, 2)}</strong> against
+       ${pct(m.A.baseRate, 2)} for group A, so the same score threshold selects
+       <strong>${pct(m.B.selection, 1)}</strong> of B and ${pct(m.A.selection, 1)} of A — a disparate
+       impact ratio of <strong>${m.di.toFixed(3)}</strong>. The model never saw the group.
+       ${m.di < 0.8 ? 'Below 0.80 this is presumptive evidence of discrimination under the four-fifths rule.' : ''}`
+    : `Fixed one metric and broke another — <strong>that is the impossibility theorem, not a bug</strong>.
+       Disparate impact went ${base.metrics.di.toFixed(3)} → <strong>${m.di.toFixed(3)}</strong> and the TPR gap
+       nearly closed, but the <strong>bad-rate gap widened from ${pct(gapBase, 2)} to ${pct(m.badGap, 2)}</strong>:
+       an approval now means something different depending on which group you are in. Profit fell by
+       <strong>${money(Math.abs(dp))}</strong>. With unequal base rates you cannot have selection parity,
+       equal TPR and predictive parity at once — you choose which one your domain can defend, and say so.`;
+}
+
 /* ---- events ------------------------------------------------------------ */
 function refresh({ rebuild = false } = {}) {
   if (rebuild) rebuildCurve();
@@ -226,7 +279,10 @@ function syncKnobLabels() {
   $('margin-o').textContent = ((+$('margin').value) * 100).toFixed(1) + '%';
 }
 
-$('cutoff').addEventListener('input', () => refresh());
+$('cutoff').addEventListener('input', () => {
+  refresh();
+  if ($('deep-fair').open) renderFair();     // the fairness panel anchors on this cutoff
+});
 
 for (const id of ['lgd', 'margin']) {
   $(id).addEventListener('input', () => {
@@ -241,6 +297,11 @@ for (const id of ['rej-policy', 'rej-decline', 'rej-random'])
   $(id).addEventListener('input', renderReject);
 $('rej-policy').addEventListener('change', renderReject);
 $('deep-reject').addEventListener('toggle', () => { if ($('deep-reject').open) renderReject(); });
+
+for (const id of ['f-strategy', 'f-strength'])
+  $(id).addEventListener('input', renderFair);
+$('f-strategy').addEventListener('change', renderFair);
+$('deep-fair').addEventListener('toggle', () => { if ($('deep-fair').open) renderFair(); });
 
 $('optimum').addEventListener('click', () => {
   $('cutoff').value = best.cutoff;
@@ -264,6 +325,7 @@ $('theme').addEventListener('click', () => {
 /* ---- boot -------------------------------------------------------------- */
 $('rej-policy').innerHTML = Object.keys(POLICIES)
   .map(p => `<option value="${p}">${p}</option>`).join('');
+$('f-strategy').innerHTML = STRATEGIES.map(p => `<option value="${p}">${p}</option>`).join('');
 syncKnobLabels();
 build(42);
 $('cutoff').value = 565;
@@ -272,4 +334,7 @@ refresh({ rebuild: true });
 // expose for the smoke test
 window.__csb = { get model() { return M; }, get curve() { return curve; },
                  get best() { return best; }, get rejCurve() { return rejCurve; },
-                 refresh, build, renderReject };
+                 refresh, build, renderReject, renderFair,
+                 fairness: (st, strength) => applyStrategy(M.rows, M.scored,
+                   assignGroups(M.rows, strength ?? +$('f-strength').value),
+                   +$('cutoff').value, st, +$('lgd').value, +$('margin').value) };

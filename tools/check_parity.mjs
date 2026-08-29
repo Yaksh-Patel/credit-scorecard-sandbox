@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import * as S from '../assets/js/scorecard.js';
 import { gini, ks, economics, profitCurve, makeFastEconomics } from '../assets/js/metrics.js';
 import { rejectExperiment, POLICIES } from '../assets/js/reject.js';
+import { assignGroups, applyStrategy, STRATEGIES } from '../assets/js/fairness.js';
 
 const golden = JSON.parse(fs.readFileSync(new URL('./golden.json', import.meta.url)));
 const TOL = 1e-9;
@@ -71,6 +72,28 @@ for (const key of ['through', 'cost', 'gapClosed', 'randomAccepted'])
   check(`reject+5% random.${key}`, ra5[key], golden.reject_ra5[key]);
 
 // the claim the panel makes: censoring ALWAYS costs discrimination
+// fairness: the panel argues an impossibility, so the numbers must be exact
+const groups = assignGroups(rows);
+for (const st of STRATEGIES) {
+  const r = applyStrategy(rows, scored, groups, 565, st, 0.75, 0.05);
+  const w = golden.fairness[st];
+  check(`fairness[${st}].cutoffB`, r.cutoffs.B, w.cutoffs.B);
+  for (const key of ['di', 'tprGap', 'badGap', 'profit'])
+    check(`fairness[${st}].${key}`, r.metrics[key], w.metrics[key]);
+  for (const g of ['A', 'B'])
+    for (const key of ['baseRate', 'selection', 'tpr', 'badApproved'])
+      check(`fairness[${st}].${g}.${key}`, r.metrics[g][key], w.metrics[g][key]);
+}
+
+// the claim the panel rests on: fixing selection rate makes predictive parity worse
+{
+  const base = applyStrategy(rows, scored, groups, 565, 'single cutoff', 0.75, 0.05).metrics;
+  const dp = applyStrategy(rows, scored, groups, 565, 'equalise selection rate', 0.75, 0.05).metrics;
+  check('equalising selection lifts DI above 0.8', dp.di > 0.8 && base.di < 0.8, true);
+  check('...and widens the bad-rate gap (the impossibility)', dp.badGap > base.badGap, true);
+  check('...and costs profit', dp.profit < base.profit, true);
+}
+
 check('training on accepts only always loses Gini',
   Object.keys(POLICIES).every(p =>
     rejectExperiment(rows, { policy: p, declineFrac: 0.5 }).lostToCensoring > 0), true);

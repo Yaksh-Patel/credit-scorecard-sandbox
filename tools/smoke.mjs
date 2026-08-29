@@ -119,6 +119,35 @@ check('random accepts improve through-the-door Gini',
 check('the remedy costs money',
   window.__csb.rejCurve.some(c => c.cost > 0));
 
+// ---- fairness panel ----
+$('deep-fair').open = true;
+$('deep-fair').dispatchEvent(new window.Event('toggle'));
+console.log('\nfairness:', 'DI', txt('f-di'), '| TPR gap', txt('f-tpr'), '| bad gap', txt('f-bad'));
+
+check('fairness KPIs populated', txt('f-di') !== '—' && txt('f-bad') !== '—');
+check('group table has both groups', $('f-table').querySelectorAll('tr').length === 3);
+check('three mitigations offered', [...$('f-strategy').options].length === 3);
+
+// the model is group-blind, yet a single cutoff still fails the four-fifths rule
+const single = window.__csb.fairness('single cutoff', 0.9);
+check('single cutoff produces disparate impact (DI < 0.8)', single.metrics.di < 0.8,
+      single.metrics.di);
+check('group B has the higher base rate',
+      single.metrics.B.baseRate > single.metrics.A.baseRate,
+      [single.metrics.A.baseRate, single.metrics.B.baseRate]);
+
+// the impossibility: fixing selection parity must worsen predictive parity
+const dp = window.__csb.fairness('equalise selection rate', 0.9);
+check('equalising selection fixes DI', dp.metrics.di > 0.8, dp.metrics.di);
+check('...and widens the bad-rate gap', dp.metrics.badGap > single.metrics.badGap,
+      [single.metrics.badGap, dp.metrics.badGap]);
+check('...and costs profit', dp.metrics.profit < single.metrics.profit,
+      [single.metrics.profit, dp.metrics.profit]);
+
+// with no disadvantage in the features there should be no disparate impact
+const flat = window.__csb.fairness('single cutoff', 0);
+check('zero disadvantage => DI near 1', flat.metrics.di > 0.95, flat.metrics.di);
+
 check('no console/jsdom errors', errors.length === 0, errors.slice(0, 3));
 
 console.log('\n---- checks ----');
