@@ -190,7 +190,14 @@ check('cross-links use real topic ids',
   atlas.some(h => h.includes('#creditrisk')) && atlas.some(h => h.includes('#responsibleai')),
   atlas);
 
-for (const [hash, id] of Object.entries({ reject: 'deep-reject', fairness: 'deep-fair', drift: 'deep-drift' })) {
+check('about-the-data panel present',
+  $('deep-data') && $('deep-data').textContent.includes('no real data in this tool'));
+check('it states the limitations, not just the method',
+  ['No unobserved confounding', 'features are independent', 'simulation result']
+    .every(t => $('deep-data').textContent.includes(t)));
+check('intro links to the data panel', $('intro').innerHTML.includes('#data'));
+
+for (const [hash, id] of Object.entries({ reject: 'deep-reject', fairness: 'deep-fair', drift: 'deep-drift', data: 'deep-data' })) {
   $(id).open = false;
   window.location.hash = '#' + hash;
   window.__csb.openFromHash();

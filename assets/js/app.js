@@ -388,6 +388,7 @@ const PANELS = {
   reject: ['deep-reject', renderReject],
   fairness: ['deep-fair', renderFair],
   drift: ['deep-drift', renderDrift],
+  data: ['deep-data', () => {}],        // static panel, nothing to render
 };
 
 function openFromHash() {

@@ -43,7 +43,8 @@
       book. Start with the slider. The three panels below it cover the parts of credit risk that
       only show up once you have a working scorecard: <a href="#reject">what you cannot learn</a>
       from applicants you declined, <a href="#fairness">who the cutoff falls on</a>, and
-      <a href="#drift">how you find out</a> the population moved.</p>
+      <a href="#drift">how you find out</a> the population moved.
+      <a href="#data">About the data →</a></p>
   </div>
 
   <!-- ═══ the hook: the decision and what it costs ═══ -->
@@ -249,6 +250,79 @@
 
       <div id="d-verdict" class="note" style="margin-top:16px"></div>
       <div class="scroll"><table class="tbl" id="d-table"></table></div>
+    </div>
+  </details>
+
+  <details class="deep" id="deep-data"><a id="data"></a>
+    <summary>About the data <span class="hint">— what is real here, what is invented, and where it would mislead you</span></summary>
+
+    <div class="card">
+      <h2>There is no real data in this tool</h2>
+      <p class="lede">Every applicant is fictional, generated in your browser from a seed. Nothing is
+        uploaded, there is no backend, and reseeding gives you an entirely different book. That is a
+        deliberate choice rather than a limitation: it removes any question about consent or
+        disclosure, and it makes every number on this page reproducible by anyone who loads it.</p>
+
+      <h2 style="margin-top:18px">How an applicant is built</h2>
+      <ol class="num" style="font-size:13.5px">
+        <li>Draw four independent standard normals.</li>
+        <li>Map them onto plausible scales — a sigmoid for the two ratios, 96 ± 52 months for credit
+          history, a rounded half-normal for enquiries.</li>
+        <li>Standardise and push through a fixed logistic,
+          <span class="mono">−3.45 + 0.60·util − 0.65·history + 0.60·enquiries + 0.62·dti</span>,
+          giving a <em>true</em> probability of default.</li>
+        <li>Draw the realised default from that probability; draw exposure from a lognormal.</li>
+      </ol>
+      <p class="lede">Because the data is synthetic, every applicant carries a true outcome —
+        <strong>including the ones a policy declined</strong>. That counterfactual is the only reason the
+        reject inference panel can exist, and it is exactly what a real lender never has.</p>
+
+      <h2 style="margin-top:18px">How the parameters were chosen</h2>
+      <p class="lede">Against domain criteria, not for a flattering demo. Two versions were discarded:</p>
+      <div class="scroll"><table class="tbl">
+        <tr><th>First attempt</th><th>Why it was rejected</th><th>What replaced it</th></tr>
+        <tr><td>Base rate 12%, utilisation IV <strong>0.93</strong></td>
+            <td>An IV above 0.5 usually means a feature is a proxy for the outcome rather than a
+                predictor of it. A teaching tool shipping that would teach the wrong lesson.</td>
+            <td>Base rate 6.07%, every IV between <strong>0.27 and 0.35</strong></td></tr>
+        <tr><td>LGD 0.45, margin 8%</td>
+            <td>Break-even PD of 17.8% — almost nobody is unprofitable, so the profit optimum sat at
+                93% approval and the cutoff was not a real decision.</td>
+            <td>LGD 0.75, margin 5% — break-even <strong>6.7%</strong>, just above the base rate</td></tr>
+      </table></div>
+      <p class="lede" style="margin-top:10px">Two things were <em>not</em> tuned and came out right anyway,
+        which is the useful check: the fitted WoE coefficients land at <strong>≈1.09 each</strong>, which is
+        what a well-specified WoE model should give, and Gini 0.604 with KS 0.463 sits in the plausible
+        band for an application scorecard.</p>
+
+      <h2 style="margin-top:18px">Where this would mislead you</h2>
+      <p class="lede">The methods and the thresholds are standard — weight of evidence, monotonic
+        binning, IRLS, PDO scaling, the information-value bands, PSI thresholds, the four-fifths rule,
+        the Chouldechova impossibility. <strong>The data and its parameters are invented.</strong> So the
+        demonstrations are sound and the specific figures are not facts about lending:</p>
+      <ul class="bul">
+        <li><strong>No unobserved confounding.</strong> The outcome is generated from exactly the four
+          features the model sees. Real portfolios have drivers you never observe, so this scorecard is
+          better behaved than any real one.</li>
+        <li><strong>No model misspecification.</strong> The truth is logistic in the standardised
+          features and a logistic is what gets fitted. Reality is not that tidy.</li>
+        <li><strong>The features are independent.</strong> Real credit features are heavily correlated —
+          utilisation and debt-to-income especially. That is <em>why</em> the coefficients come out at
+          1.09; with correlated features they would shrink below 1. The same number that validates the
+          pipeline also shows the data is easier than reality.</li>
+        <li><strong>Gini 0.60 on four features is optimistic.</strong> A real four-feature scorecard
+          would do worse; a real twenty-feature one might reach this.</li>
+        <li><strong>The fairness groups are constructed.</strong> Group B is correlated with the risk
+          features, which is only the "observables differ" channel. Real disparities also arise from
+          measurement bias, label bias, and discrimination baked into the label itself.</li>
+        <li><strong>The reject inference result is a simulation result.</strong> The measurement error
+          flipping sign across 18 configurations is robust within this setup; the mechanism behind it —
+          range restriction against an easier-to-rank population — is real and documented, but the
+          split itself is a fact about this synthetic data, not about lending.</li>
+      </ul>
+      <p class="lede" style="margin-top:10px">Put plainly: use this to build intuition for how the
+        pieces move against each other. Do not quote the pound figures or the Gini as evidence about a
+        real loan book.</p>
     </div>
   </details>
 

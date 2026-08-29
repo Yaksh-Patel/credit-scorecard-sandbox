@@ -6,7 +6,10 @@ enforcement, fit a scorecard, then move the cutoff and watch approval rate, expe
 and profit move with it.
 
 Static site, no build step, no backend. The portfolio is generated in your browser from a
-seed, so nothing is uploaded and every run is reproducible.
+seed, so nothing is uploaded and every run is reproducible. **There is no real data in this
+tool** — the "About the data" panel on the page sets out how the applicants are generated,
+how the parameters were chosen, and the specific ways the simulation is easier than a real
+loan book.
 
 > Third project built with AI assistance, alongside
 > [ML Atlas](https://github.com/Yaksh-Patel/ml-guide) — which covers the theory this one
