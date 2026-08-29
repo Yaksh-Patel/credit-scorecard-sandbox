@@ -5,6 +5,7 @@ import { gini, ks, makeFastEconomics } from './metrics.js';
 import { profitChart, distributionChart, woeChart, rejectChart, fmtMoney } from './charts.js';
 import { rejectExperiment, POLICIES } from './reject.js';
 import { assignGroups, applyStrategy, STRATEGIES } from './fairness.js';
+import { driftReport, SCENARIOS, band } from './drift.js';
 
 const $ = id => document.getElementById(id);
 const pct = (v, d = 1) => (v * 100).toFixed(d) + '%';
@@ -268,6 +269,59 @@ function renderFair() {
        equal TPR and predictive parity at once — you choose which one your domain can defend, and say so.`;
 }
 
+/* ---- population stability ---------------------------------------------- */
+const BANDCLS = { stable: 'ok', investigate: 'warn', rebuild: '' };
+
+function renderDrift() {
+  const sc = $('d-scenario').value;
+  const r = driftReport(M.rows, M.scored, M.binning, M.beta, sc, +$('cutoff').value);
+
+  $('d-psi').textContent = r.scorePSI.toFixed(4);
+  $('d-psi-d').textContent = band(r.scorePSI) + ' — available today';
+  $('d-psi').style.color = r.scorePSI < 0.10 ? 'var(--green)' : r.scorePSI <= 0.25 ? 'var(--amber)' : 'var(--red)';
+  $('d-csi').textContent = r.maxCSI.toFixed(3);
+  $('d-csi-d').textContent = band(r.maxCSI) + ' — available today';
+  $('d-csi').style.color = r.maxCSI < 0.10 ? 'var(--green)' : r.maxCSI <= 0.25 ? 'var(--amber)' : 'var(--red)';
+  $('d-appr').textContent = pct(r.approvalNow, 1);
+  $('d-appr-d').textContent = (r.approvalNow >= r.approvalDev ? '+' : '') +
+    pct(r.approvalNow - r.approvalDev, 1) + ' vs development';
+  $('d-gini').textContent = r.giniNow.toFixed(3);
+
+  $('d-table').innerHTML =
+    '<tr><th>Signal</th><th class="num">Development</th><th class="num">Now</th><th class="num">PSI / CSI</th><th>Band</th><th>When you can see it</th></tr>' +
+    `<tr><td><strong>Score distribution</strong></td><td class="num">—</td><td class="num">—</td>
+        <td class="num">${r.scorePSI.toFixed(4)}</td><td><span class="pill ${BANDCLS[band(r.scorePSI)]}">${band(r.scorePSI)}</span></td>
+        <td>today</td></tr>` +
+    Object.entries(r.csi).map(([f, v]) =>
+      `<tr><td>${LABEL[f]}</td><td class="num">—</td><td class="num">—</td><td class="num">${v.toFixed(4)}</td>
+       <td><span class="pill ${BANDCLS[band(v)]}">${band(v)}</span></td><td>today</td></tr>`).join('') +
+    `<tr><td><strong>Approval rate</strong></td><td class="num">${pct(r.approvalDev, 1)}</td>
+        <td class="num">${pct(r.approvalNow, 1)}</td><td class="num">—</td><td></td><td>today</td></tr>` +
+    `<tr><td><strong>Gini</strong></td><td class="num">${r.giniDev.toFixed(3)}</td>
+        <td class="num">${r.giniNow.toFixed(3)}</td><td class="num">—</td><td></td>
+        <td style="color:var(--amber)">after the outcome window</td></tr>` +
+    `<tr><td><strong>Actual bad rate</strong></td><td class="num">${pct(r.badDev, 2)}</td>
+        <td class="num">${pct(r.badNow, 2)}</td><td class="num">—</td><td></td>
+        <td style="color:var(--amber)">after the outcome window</td></tr>`;
+
+  $('d-verdict').innerHTML = r.hiddenDrift
+    ? `<strong>This is the case that defeats a single monitoring number.</strong> Score PSI is
+       <strong>${r.scorePSI.toFixed(4)}</strong> — comfortably "stable", nothing to action — while
+       one feature has a CSI of <strong>${r.maxCSI.toFixed(3)}</strong>, deep in rebuild territory.
+       Two inputs drifted hard in offsetting directions, so the score distribution barely moved.
+       Watching only the aggregate you would have seen nothing at all; <strong>this is why CSI is
+       reported per feature</strong> rather than as one number.`
+    : sc === 'no drift'
+    ? `Nothing has moved. PSI ${r.scorePSI.toFixed(4)} and every CSI near zero — this is what a
+       stable month looks like, and the baseline against which the other scenarios read.`
+    : `The population moved: PSI <strong>${r.scorePSI.toFixed(4)}</strong> (${band(r.scorePSI)}) and
+       approval went ${pct(r.approvalDev, 1)} → <strong>${pct(r.approvalNow, 1)}</strong>.
+       <strong>You can see all of that today.</strong> Gini went ${r.giniDev.toFixed(3)} →
+       ${r.giniNow.toFixed(3)} and the bad rate ${pct(r.badDev, 2)} → ${pct(r.badNow, 2)}, but neither
+       is knowable until the outcome window closes — a year of lending at the wrong cutoff before the
+       lagging indicator confirms what PSI told you this month.`;
+}
+
 /* ---- events ------------------------------------------------------------ */
 function refresh({ rebuild = false } = {}) {
   if (rebuild) rebuildCurve();
@@ -281,7 +335,8 @@ function syncKnobLabels() {
 
 $('cutoff').addEventListener('input', () => {
   refresh();
-  if ($('deep-fair').open) renderFair();     // the fairness panel anchors on this cutoff
+  if ($('deep-fair').open) renderFair();     // both panels anchor on this cutoff
+  if ($('deep-drift').open) renderDrift();
 });
 
 for (const id of ['lgd', 'margin']) {
@@ -302,6 +357,9 @@ for (const id of ['f-strategy', 'f-strength'])
   $(id).addEventListener('input', renderFair);
 $('f-strategy').addEventListener('change', renderFair);
 $('deep-fair').addEventListener('toggle', () => { if ($('deep-fair').open) renderFair(); });
+
+$('d-scenario').addEventListener('change', renderDrift);
+$('deep-drift').addEventListener('toggle', () => { if ($('deep-drift').open) renderDrift(); });
 
 $('optimum').addEventListener('click', () => {
   $('cutoff').value = best.cutoff;
@@ -326,6 +384,8 @@ $('theme').addEventListener('click', () => {
 $('rej-policy').innerHTML = Object.keys(POLICIES)
   .map(p => `<option value="${p}">${p}</option>`).join('');
 $('f-strategy').innerHTML = STRATEGIES.map(p => `<option value="${p}">${p}</option>`).join('');
+$('d-scenario').innerHTML = Object.keys(SCENARIOS)
+  .map(p => `<option value="${p}"${p === 'riskier applicants' ? ' selected' : ''}>${p}</option>`).join('');
 syncKnobLabels();
 build(42);
 $('cutoff').value = 565;
@@ -334,7 +394,8 @@ refresh({ rebuild: true });
 // expose for the smoke test
 window.__csb = { get model() { return M; }, get curve() { return curve; },
                  get best() { return best; }, get rejCurve() { return rejCurve; },
-                 refresh, build, renderReject, renderFair,
+                 refresh, build, renderReject, renderFair, renderDrift,
+                 drift: sc => driftReport(M.rows, M.scored, M.binning, M.beta, sc, +$('cutoff').value),
                  fairness: (st, strength) => applyStrategy(M.rows, M.scored,
                    assignGroups(M.rows, strength ?? +$('f-strength').value),
                    +$('cutoff').value, st, +$('lgd').value, +$('margin').value) };

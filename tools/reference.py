@@ -20,12 +20,16 @@ INTERCEPT = -3.45   # tuned so the base rate is ~6% and every IV lands in the
 def sigmoid(z):
     return 1.0 / (1.0 + math.exp(-z)) if z > -700 else 0.0
 
-def make_portfolio(n=20000, seed=42):
+def make_portfolio(n=20000, seed=42, shifts=None):
+    shifts = shifts or {}
     rnd = mulberry32(seed)
     g = normals(mulberry32(seed ^ 0x9E3779B9))
     rows = []
     for _ in range(n):
-        z_util = next(g); z_age = next(g); z_inq = next(g); z_dti = next(g)
+        z_util = next(g) + shifts.get('utilisation', 0)
+        z_age  = next(g) + shifts.get('age_months', 0)
+        z_inq  = next(g) + shifts.get('inquiries_6m', 0)
+        z_dti  = next(g) + shifts.get('dti', 0)
         util = min(max(sigmoid(z_util * 1.1 - 0.35), 0.0), 1.0)
         age  = max(1.0, 96 + z_age * 52)                       # months of history
         inq  = max(0.0, round(abs(z_inq * 1.6 + 0.9)))         # enquiries in 6m
@@ -374,6 +378,48 @@ def apply_strategy(rows, scored, groups, anchor, strategy, lgd=0.75, margin=0.05
             'metrics': group_metrics(rows, scored, groups, cut, lgd, margin)}
 
 
+
+# ── population stability ─────────────────────────────────────────────────────
+# Mirrors assets/js/drift.js.
+SCENARIOS = {
+    'no drift': {},
+    'riskier applicants': {'utilisation': 0.45, 'dti': 0.45},
+    'safer applicants': {'utilisation': -0.4, 'dti': -0.4},
+    'offsetting drift': {'utilisation': 0.6, 'age_months': 0.7},
+}
+
+def psi(expected, actual, edges):
+    nb = len(edges) + 1
+    e = [0] * nb; a = [0] * nb
+    for v in expected: e[assign(v, edges)] += 1
+    for v in actual:   a[assign(v, edges)] += 1
+    total = 0.0
+    for i in range(nb):
+        ep = max(e[i] / len(expected), 1e-6)
+        ap = max(a[i] / len(actual), 1e-6)
+        total += (ap - ep) * math.log(ap / ep)
+    return total
+
+def band(v):
+    return 'stable' if v < 0.10 else ('investigate' if v <= 0.25 else 'rebuild')
+
+def drift_report(dev, dev_scored, binning, beta, scenario, cutoff, seed=777):
+    now = make_portfolio(len(dev), seed, SCENARIOS.get(scenario, {}))
+    now_scored = score_rows(now, binning, beta)
+    dev_pts = [s['points'] for s in dev_scored]
+    score_edges = quantile_edges(dev_pts, 10)
+    score_psi = psi(dev_pts, [s['points'] for s in now_scored], score_edges)
+    csi = {f: psi([r[f] for r in dev], [r[f] for r in now], binning[f]['edges'])
+           for f in FEATURES}
+    rate = lambda sc, c: sum(1 for s in sc if s['points'] >= c) / len(sc)
+    bad = lambda rows: sum(r['default'] for r in rows) / len(rows)
+    return {'scorePSI': score_psi, 'csi': csi, 'maxCSI': max(csi.values()),
+            'approvalDev': rate(dev_scored, cutoff), 'approvalNow': rate(now_scored, cutoff),
+            'giniDev': gini(dev_scored), 'giniNow': gini(now_scored),
+            'badDev': bad(dev), 'badNow': bad(now),
+            'hiddenDrift': score_psi < 0.10 and max(csi.values()) > 0.25}
+
+
 if __name__ == '__main__':
     rows = make_portfolio()
     br = sum(r['default'] for r in rows) / len(rows)
@@ -413,7 +459,9 @@ if __name__ == '__main__':
                            for p in POLICIES for ra in [0.0]},
                 'reject_ra5': reject_experiment(rows, decline_frac=0.5, random_accept=0.05),
                 'fairness': {st: apply_strategy(rows, scored, assign_groups(rows), 565.0, st)
-                             for st in ('single cutoff', 'equalise selection rate', 'equalise TPR')}}
+                             for st in ('single cutoff', 'equalise selection rate', 'equalise TPR')},
+                'drift': {sc: drift_report(rows, scored, binning, beta, sc, 565.0)
+                          for sc in SCENARIOS}}
 
     # Compare against the committed golden values with a TOLERANCE, never by
     # regenerating and diffing bytes: math.exp and math.log are libm calls and

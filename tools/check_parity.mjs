@@ -6,6 +6,7 @@ import * as S from '../assets/js/scorecard.js';
 import { gini, ks, economics, profitCurve, makeFastEconomics } from '../assets/js/metrics.js';
 import { rejectExperiment, POLICIES } from '../assets/js/reject.js';
 import { assignGroups, applyStrategy, STRATEGIES } from '../assets/js/fairness.js';
+import { driftReport, SCENARIOS } from '../assets/js/drift.js';
 
 const golden = JSON.parse(fs.readFileSync(new URL('./golden.json', import.meta.url)));
 const TOL = 1e-9;
@@ -92,6 +93,24 @@ for (const st of STRATEGIES) {
   check('equalising selection lifts DI above 0.8', dp.di > 0.8 && base.di < 0.8, true);
   check('...and widens the bad-rate gap (the impossibility)', dp.badGap > base.badGap, true);
   check('...and costs profit', dp.profit < base.profit, true);
+}
+
+// drift: PSI/CSI values and the panel's central demonstration
+for (const sc of Object.keys(SCENARIOS)) {
+  const r = driftReport(rows, scored, binning, beta, sc, 565);
+  const w = golden.drift[sc];
+  for (const key of ['scorePSI', 'maxCSI', 'approvalDev', 'approvalNow', 'giniNow', 'badNow'])
+    check(`drift[${sc}].${key}`, r[key], w[key]);
+  for (const f of S.FEATURES) check(`drift[${sc}].csi.${f}`, r.csi[f], w.csi[f]);
+}
+{
+  const off = driftReport(rows, scored, binning, beta, 'offsetting drift', 565);
+  const risky = driftReport(rows, scored, binning, beta, 'riskier applicants', 565);
+  check('offsetting drift: score PSI looks stable', off.scorePSI < 0.10, true);
+  check('...while a feature is deep in rebuild territory', off.maxCSI > 0.25, true);
+  check('...so CSI catches what score PSI misses', off.hiddenDrift, true);
+  check('riskier applicants collapse the approval rate',
+        risky.approvalNow < risky.approvalDev - 0.10, true);
 }
 
 check('training on accepts only always loses Gini',

@@ -148,6 +148,37 @@ check('...and costs profit', dp.metrics.profit < single.metrics.profit,
 const flat = window.__csb.fairness('single cutoff', 0);
 check('zero disadvantage => DI near 1', flat.metrics.di > 0.95, flat.metrics.di);
 
+// ---- population stability panel ----
+$('deep-drift').open = true;
+$('deep-drift').dispatchEvent(new window.Event('toggle'));
+console.log('\ndrift:', 'PSI', txt('d-psi'), '| maxCSI', txt('d-csi'), '| approval', txt('d-appr'));
+
+check('drift KPIs populated', txt('d-psi') !== '—' && txt('d-csi') !== '—');
+check('drift table populated', $('d-table').querySelectorAll('tr').length >= 8);
+check('four scenarios offered', [...$('d-scenario').options].length === 4);
+
+const none = window.__csb.drift('no drift');
+const risky = window.__csb.drift('riskier applicants');
+const off = window.__csb.drift('offsetting drift');
+
+check('no drift => PSI near zero', none.scorePSI < 0.01, none.scorePSI);
+check('riskier applicants raise PSI out of "stable"', risky.scorePSI > 0.10, risky.scorePSI);
+check('riskier applicants cut approval sharply',
+      risky.approvalDev - risky.approvalNow > 0.10,
+      [risky.approvalDev, risky.approvalNow]);
+
+// the panel's whole reason for existing
+check('offsetting drift: score PSI reads "stable"', off.scorePSI < 0.10, off.scorePSI);
+check('...while a feature CSI is in "rebuild"', off.maxCSI > 0.25, off.maxCSI);
+check('...and the hidden-drift trap is flagged', off.hiddenDrift, true);
+
+// switching scenario must actually change the display
+$('d-scenario').value = 'offsetting drift';
+$('d-scenario').dispatchEvent(new window.Event('change'));
+check('scenario switch updates the verdict',
+      txt('d-verdict').includes('defeats a single monitoring number'),
+      txt('d-verdict').slice(0, 60));
+
 check('no console/jsdom errors', errors.length === 0, errors.slice(0, 3));
 
 console.log('\n---- checks ----');

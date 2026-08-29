@@ -208,6 +208,34 @@
     </div>
   </details>
 
+  <details class="deep" id="deep-drift">
+    <summary>Population stability <span class="hint">— why PSI is the early warning and Gini arrives a year late</span></summary>
+
+    <div class="card">
+      <p class="lede">Gini tells you whether the model still discriminates, but only once outcomes
+        have matured — with a 12-month performance window that is a <strong>year-lagging</strong>
+        indicator. PSI tells you whether the population has moved, and it is available today.
+        Teams that monitor only discrimination find out three quarters after it started.</p>
+
+      <div class="knobs" style="border-top:none;margin-top:0;padding-top:0">
+        <div class="knob" style="min-width:230px">
+          <label for="d-scenario">What happened to the applicant mix</label>
+          <select id="d-scenario" style="background:var(--surface2);color:var(--text);border:1px solid var(--border2);border-radius:7px;padding:7px 8px;font-family:inherit;font-size:13px"></select>
+        </div>
+      </div>
+
+      <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-top:16px">
+        <div class="kpi"><div class="k">Score PSI</div><div class="v" id="d-psi">—</div><div class="d" id="d-psi-d">available today</div></div>
+        <div class="kpi"><div class="k">Worst feature CSI</div><div class="v" id="d-csi">—</div><div class="d" id="d-csi-d">available today</div></div>
+        <div class="kpi"><div class="k">Approval rate</div><div class="v" id="d-appr">—</div><div class="d" id="d-appr-d">available today</div></div>
+        <div class="kpi"><div class="k">Gini</div><div class="v" id="d-gini">—</div><div class="d" style="color:var(--amber)">only after 12 months</div></div>
+      </div>
+
+      <div id="d-verdict" class="note" style="margin-top:16px"></div>
+      <div class="scroll"><table class="tbl" id="d-table"></table></div>
+    </div>
+  </details>
+
   <footer>
     Synthetic portfolio generated in your browser from a seed — nothing is uploaded.
     The maths is mirrored in a Python reference and held to it by a parity check.

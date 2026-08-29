@@ -12,12 +12,16 @@ export const sigmoid = z => (z > -700 ? 1 / (1 + Math.exp(-z)) : 0);
 const clamp01 = v => Math.min(Math.max(v, 0), 1);
 
 /* ---- portfolio ---------------------------------------------------------- */
-export function makePortfolio(n = 20000, seed = 42) {
+/* `shifts` moves the latent z of a feature, producing a genuinely different
+   applicant population. Defaults to none, so makePortfolio(n, seed) is exactly
+   what it always was -- the parity check confirms that path is unchanged. */
+export function makePortfolio(n = 20000, seed = 42, shifts = {}) {
   const rnd = mulberry32(seed);
   const g = makeNormal(mulberry32((seed ^ 0x9E3779B9) >>> 0));
   const rows = [];
   for (let i = 0; i < n; i++) {
-    const zU = g(), zA = g(), zI = g(), zD = g();
+    const zU = g() + (shifts.utilisation || 0), zA = g() + (shifts.age_months || 0),
+          zI = g() + (shifts.inquiries_6m || 0), zD = g() + (shifts.dti || 0);
     const util = clamp01(sigmoid(zU * 1.1 - 0.35));
     const age = Math.max(1, 96 + zA * 52);
     const inq = Math.max(0, Math.round(Math.abs(zI * 1.6 + 0.9)));

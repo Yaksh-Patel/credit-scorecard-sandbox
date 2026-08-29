@@ -66,6 +66,8 @@ The synthetic portfolio is tuned so the numbers are defensible rather than flatt
 - **Open "Reject inference"** for the constraint unique to lending — see below.
 - **Open "Fairness"** to watch a group-blind model fail the four-fifths rule, then watch
   fixing that break something else.
+- **Open "Population stability"** and pick *offsetting drift* — the case where a single
+  monitoring number tells you nothing is wrong.
 - **Open "Inside the scorecard"** for the WoE tables, information values with their
   conventional bands, the fitted coefficients, and the points table a reviewer would read.
 
@@ -125,6 +127,25 @@ defend and say so out loud.
 Both mitigations work by giving group B a different cutoff — which in US employment and
 credit can constitute **disparate treatment**, unlawful even when the intent is to reduce
 disparate impact. The cheapest technical fix is often the least deployable one.
+
+## What the stability panel demonstrates
+
+Gini tells you whether the model still discriminates, but only once outcomes mature — with
+a 12-month performance window that is a **year-lagging** indicator. PSI tells you the
+population moved, today.
+
+| Scenario | Score PSI | Worst CSI | Approval | Gini |
+|---|---|---|---|---|
+| No drift | 0.0009 stable | 0.001 | 69.8% → 69.3% | 0.604 → 0.599 |
+| Riskier applicants | 0.192 investigate | 0.204 | 69.8% → **52.8%** | 0.604 → 0.574 |
+| Safer applicants | 0.153 investigate | 0.153 | 69.8% → 81.4% | 0.604 → 0.612 |
+| **Offsetting drift** | **0.0029 stable** | **0.435 rebuild** | 69.8% → 72.0% | 0.604 → 0.594 |
+
+That last row is the one worth sitting with. Score PSI reads **0.0029** — comfortably
+stable, nothing to action — while one feature's CSI is **0.435**, deep in rebuild
+territory. Utilisation rose and credit history lengthened at the same time, so the two
+effects cancelled in the score and the aggregate moved almost not at all. **Monitoring only
+the overall number, you would have seen nothing.** That is why CSI is reported per feature.
 
 ## Running it
 

@@ -262,5 +262,75 @@
     "profit": 2092382.719014329
    }
   }
+ },
+ "drift": {
+  "no drift": {
+   "scorePSI": 0.0008536312753987111,
+   "csi": {
+    "utilisation": 0.00021766196447149438,
+    "age_months": 0.00037944443782098687,
+    "inquiries_6m": 0.00016683003792000497,
+    "dti": 0.0010210081075058069
+   },
+   "maxCSI": 0.0010210081075058069,
+   "approvalDev": 0.69835,
+   "approvalNow": 0.6927,
+   "giniDev": 0.6037575491042002,
+   "giniNow": 0.5993701822744896,
+   "badDev": 0.06065,
+   "badNow": 0.06045,
+   "hiddenDrift": false
+  },
+  "riskier applicants": {
+   "scorePSI": 0.19197479872002737,
+   "csi": {
+    "utilisation": 0.17277791546246646,
+    "age_months": 0.00037944443782098687,
+    "inquiries_6m": 0.00016683003792000497,
+    "dti": 0.20352236245026947
+   },
+   "maxCSI": 0.20352236245026947,
+   "approvalDev": 0.69835,
+   "approvalNow": 0.52775,
+   "giniDev": 0.6037575491042002,
+   "giniNow": 0.5741840922742019,
+   "badDev": 0.06065,
+   "badNow": 0.09785,
+   "hiddenDrift": false
+  },
+  "safer applicants": {
+   "scorePSI": 0.153015157849095,
+   "csi": {
+    "utilisation": 0.1534736367363571,
+    "age_months": 0.00037944443782098687,
+    "inquiries_6m": 0.00016683003792000497,
+    "dti": 0.1334936794793877
+   },
+   "maxCSI": 0.1534736367363571,
+   "approvalDev": 0.69835,
+   "approvalNow": 0.81395,
+   "giniDev": 0.6037575491042002,
+   "giniNow": 0.6114583454940405,
+   "badDev": 0.06065,
+   "badNow": 0.0383,
+   "hiddenDrift": false
+  },
+  "offsetting drift": {
+   "scorePSI": 0.002879441051744859,
+   "csi": {
+    "utilisation": 0.30887879556032694,
+    "age_months": 0.43511282722737454,
+    "inquiries_6m": 0.00016683003792000497,
+    "dti": 0.0010210081075058069
+   },
+   "maxCSI": 0.43511282722737454,
+   "approvalDev": 0.69835,
+   "approvalNow": 0.7199,
+   "giniDev": 0.6037575491042002,
+   "giniNow": 0.5935123312252175,
+   "badDev": 0.06065,
+   "badNow": 0.05795,
+   "hiddenDrift": true
+  }
  }
 }
